@@ -1300,6 +1300,7 @@ if (ch)
           break;
         case 'clipTimes':
           applyClipTimes(m.k, m.times);
+          if (clips && m.k === i) clips.command('still');
           break;
         case 'clipCmd':
           applying = false;

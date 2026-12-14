@@ -131,6 +131,13 @@ repository and is not part of this experiment.
   writes each changed clip as the full YouTube line for the Markdown. The
   script header was redone at the same time so the title wraps to two lines
   instead of being cut off, with an Edited tag and one-line buttons.
+- **Each clip shows its own first frame, December 2026.** YouTube gives one
+  still per video, so every clip of one talk looked the same. On arrival the
+  shared window plays the clip muted until YouTube reports playing, pauses,
+  seeks to `data-start`, and adds `.has-still`, which shows the paused player
+  behind the card instead of the poster (`showStill` in video.js). It goes back
+  to that frame after a clip ends and when its times are edited. The presenter
+  window and the start page have no player, so they still show the poster.
 - **Black around a playing clip, December 2026.** A window that isn't 16 by 9
   showed bars in the theme's color around a clip, light on Paper. The
   viewport goes black (`.clip-on`) while a clip plays or is paused.

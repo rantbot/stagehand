@@ -63,6 +63,7 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
   let state = 'idle';
   let muted = false;
   let wantPlay = false;
+  let priming = false; // playing silently just long enough to show the first frame
   let lastSlide = null;
   let lastStep = 0;
   let pollT = null;
@@ -102,8 +103,10 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
     muted = false;
     if (box) {
       box.querySelector('.sh-player')?.remove();
+      box.classList.remove('has-still');
       delete box.dataset.state;
     }
+    priming = false;
     box = null;
     state = 'idle';
   }
@@ -144,6 +147,7 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
               ready = true;
               player.setVolume(100);
               if (wantPlay) play(true);
+              else showStill();
             },
             onStateChange: e => box === mine && changed(e.data),
             onError: e => {
@@ -163,8 +167,27 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
       });
   }
 
+  // Every clip of one video shares YouTube's one still, so instead the player
+  // plays silently for a moment, pauses, and goes back to the clip's first
+  // frame, which then shows behind the card in place of the still.
+  function showStill() {
+    if (!ready || !box) return;
+    priming = true;
+    player.mute();
+    player.seekTo(clip().start, true);
+    player.playVideo();
+  }
+
   function changed(code) {
     // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
+    if (priming) {
+      if (code !== 1) return;
+      priming = false;
+      player.pauseVideo();
+      player.seekTo(Number(box.dataset.start) || clip().start, true);
+      box.classList.add('has-still');
+      return;
+    }
     if (code === 1) {
       clearTimeout(blockedT);
       if (state !== 'playing') setState('playing');
@@ -177,7 +200,9 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
     wantPlay = true;
     if (!ready) return;
     const { start } = clip();
+    priming = false;
     if (fromStart) player.seekTo(start, true);
+    player.unMute();
     player.setVolume(100);
     // Chrome sometimes refuses sound in a window nobody has clicked lately.
     // Then the clip plays muted, and the next click on the window unmutes it.
@@ -219,7 +244,7 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
     setTimeout(() => {
       try {
         if (state === 'ended' && player) {
-          player.seekTo(clip().start, true);
+          player.seekTo(Number(box.dataset.start) || clip().start, true);
           player.pauseVideo();
           player.setVolume(100);
         }
@@ -267,6 +292,11 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
         player.setVolume(100);
         muted = false;
         report();
+        return true;
+      }
+      // The clip's times changed: show its new first frame.
+      if (act === 'still') {
+        if (state === 'cued' || state === 'ended') showStill();
         return true;
       }
       if (act === 'restart') {

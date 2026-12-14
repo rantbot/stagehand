@@ -146,8 +146,9 @@ https://www.youtube.com/watch?v=j6A2peJlrxw&start=2:24&end=6:38
 Notes: About four minutes. Next plays it.
 ```
 
-The slide opens on the video's still, with your heading and how long the clip
-runs. Your next click fades the clip in and plays it from two seconds before
+The slide opens on the clip's first frame, with your heading and how long the
+clip runs. Your own window and the start page show YouTube's still for the
+video instead. Your next click fades the clip in and plays it from two seconds before
 `start`, so the first word is never cut off. Set `clip-lead` at the top to
 change that for the whole deck, or add `&lead=1` to one clip's address to
 change it for that clip. At `end` the

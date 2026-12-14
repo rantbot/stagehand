@@ -193,6 +193,12 @@ body { background: var(--sh-ink); color: var(--sh-text); font-family: var(--sh-u
 .video-slide:has(.sh-video[data-state="playing"]) .video-card,
 .video-slide:has(.sh-video[data-state="paused"]) .video-card { opacity: 0; transform: translateY(24px); }
 .sh-video[data-state="ended"] .sh-poster { filter: saturate(0.6) brightness(0.5); }
+/* Once the shared window has the clip's own first frame, that shows behind the
+   card instead of YouTube's one still for the whole video. */
+.sh-video.has-still .sh-player { opacity: 1; filter: saturate(0.8) brightness(0.72); transition: opacity 0.9s ease, filter 0.9s ease; }
+.sh-video.has-still .sh-poster { opacity: 0; transition: opacity 0.9s ease; }
+.sh-video.has-still[data-state="playing"] .sh-player, .sh-video.has-still[data-state="paused"] .sh-player { filter: none; }
+.sh-video.has-still[data-state="ended"] .sh-player { filter: saturate(0.6) brightness(0.5); }
 /* The presenter's copy has no player, so it dims the poster to say the clip is running. */
 .presenter .sh-video[data-state="playing"] .sh-poster, .presenter .sh-video[data-state="paused"] .sh-poster { filter: none; }
 .presenter .video-slide:has(.sh-video[data-state="playing"]) .video-card, .presenter .video-slide:has(.sh-video[data-state="paused"]) .video-card { opacity: 0.0; }
