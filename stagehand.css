@@ -304,15 +304,20 @@ body.presenter .sh-pv { display: grid; position: fixed; inset: 0; grid-template-
 .pv-clip-bar progress::-webkit-progress-bar { background: #2E2A24; }
 .pv-clip-bar progress::-webkit-progress-value { background: var(--pv-accent-strong); }
 .pv-clip-bar progress::-moz-progress-bar { background: var(--pv-accent-strong); }
-.pv-clipover { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: rgba(8, 8, 9, 0.62); color: #F6F2EA; pointer-events: none; }
-.pv-clipover b { font-size: clamp(40px, 7vw, 96px); font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-.pv-clipover span { font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #CFC6B4; }
-.pv-clipover progress { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 5px; appearance: none; border: 0; background: rgba(255, 255, 255, 0.12); }
-.pv-clipover progress::-webkit-progress-bar { background: rgba(255, 255, 255, 0.12); }
-.pv-clipover progress::-webkit-progress-value { background: var(--pv-accent-strong); }
-.pv-clipover progress::-moz-progress-bar { background: var(--pv-accent-strong); }
-.pv-clipover.ending b { color: var(--pv-accent-strong); }
-.pv-clipover.paused b { opacity: 0.6; }
+.pv-clipover { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0 7%; background: rgba(12, 11, 10, 0.86); -webkit-backdrop-filter: blur(18px) saturate(0.6); backdrop-filter: blur(18px) saturate(0.6); color: #F6F2EA; pointer-events: none; font-variant-numeric: tabular-nums; }
+.pv-co-state { position: absolute; top: 7%; left: 5%; margin: 0; display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #CFC6B4; }
+.pv-co-state i { width: 8px; height: 8px; border-radius: 50%; background: #E0775A; animation: pv-live 1.6s ease-in-out infinite; }
+.pv-clipover.paused .pv-co-state i { animation: none; background: #6B6457; }
+@keyframes pv-live { 50% { opacity: 0.35; } }
+.pv-co-left { font-size: clamp(44px, 7.4vw, 104px); font-weight: 500; line-height: 1; letter-spacing: -0.02em; }
+.pv-co-sub { margin: 0; font-size: clamp(11px, 1vw, 14px); letter-spacing: 0.06em; color: #A89F8F; }
+.pv-co-track { position: absolute; left: 5%; right: 5%; bottom: 9%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; font-size: 12px; color: #A89F8F; }
+.pv-co-track progress { width: 100%; height: 6px; appearance: none; border: 0; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
+.pv-co-track progress::-webkit-progress-bar { background: rgba(255, 255, 255, 0.12); }
+.pv-co-track progress::-webkit-progress-value { background: var(--pv-accent-strong); border-radius: 3px; }
+.pv-co-track progress::-moz-progress-bar { background: var(--pv-accent-strong); }
+.pv-clipover.ending .pv-co-left { color: var(--pv-accent-strong); }
+.pv-clipover.paused .pv-co-left { opacity: 0.55; }
 .pv-clip-note { font-size: 14px; color: #1a1408; background: var(--pv-accent-strong); border-radius: 8px; padding: 10px 14px; }
 .pv-box { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--sh-bg); border-radius: 8px; box-shadow: 0 0 0 1px #2A2620; flex-shrink: 0; margin-bottom: 14px; }
 .pv-box.next { opacity: 0.72; }

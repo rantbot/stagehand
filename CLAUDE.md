@@ -102,9 +102,9 @@ repository and is not part of this experiment.
   plays muted and the next click on the shared window unmutes it. Clips start
   `clip-lead` seconds (2 by default) before `start`, since Ran's first try
   cut off the speaker's opening words, and the presenter window counts down
-  the time left in large type over Now (`.pv-clipover`). On a clip slide the
-  space bar only plays, pauses, resumes or replays the clip and never moves
-  on, as Ran asked. The arrow keys and clickers move on.
+  the time left in large type over Now (`.pv-clipover`). The space bar never
+  moves the deck, as Ran asked. On a clip slide it plays, pauses, resumes or
+  replays the clip. The arrow keys, Page Down and clickers move on.
 - **The file stays connected, December 2026.** Choosing the same file name
   again did nothing, since a file input only reports a change. The input is
   now cleared after each read, and in Chrome the start page keeps a

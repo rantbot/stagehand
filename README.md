@@ -204,7 +204,8 @@ lets one click on the deck turn the sound on and go full screen together.
 
 | Key | What it does |
 | --- | --- |
-| → Space PageDown | Next, in either window |
+| → ↓ PageDown | Next, in either window, and what most clickers send |
+| Space, K | Play, pause and resume a video clip. Space never moves the deck |
 | ← PageUp | Back. Back from slide 1 brings the title card up again |
 | F | Full screen |
 | M | Mute |

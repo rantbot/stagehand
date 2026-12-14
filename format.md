@@ -154,9 +154,9 @@ sound fades, the clip stops, and the still and heading come back. Click again
 to move on. Coming back to the slide never starts it by itself.
 
 While it plays, your window counts down the time left in large type over the
-slide, and has Pause and Restart beside Now. On a clip slide the space bar
-only plays, pauses and resumes the clip, and plays it again once it ends. K
-does the same. The arrow keys and a clicker move on. If Chrome plays it without
+slide, and has Pause and Restart beside Now. The space bar plays, pauses and
+resumes the clip, and plays it again once it ends. K does the same. The space
+bar never moves the deck, so use the arrow keys or a clicker for that. If Chrome plays it without
 sound, which can happen when nobody has clicked the presentation window in a
 while, your window says so, and one click on the presentation window turns the
 sound on.

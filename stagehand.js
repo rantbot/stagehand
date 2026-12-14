@@ -262,7 +262,14 @@ if (presenter) {
   pvCur.appendChild(stage);
   // A big countdown over Now while a clip plays, in this window only.
   pvCur.appendChild(
-    make('div', 'pv-clipover', '<b></b><span></span><progress max="1" value="0"></progress>'),
+    make(
+      'div',
+      'pv-clipover',
+      `<p class="pv-co-state"><i></i><span></span></p>
+       <b class="pv-co-left"></b>
+       <p class="pv-co-sub"></p>
+       <div class="pv-co-track"><span class="pv-co-done"></span><progress max="1" value="0"></progress><span class="pv-co-len"></span></div>`,
+    ),
   );
   $('.pv-clipover', pvCur).hidden = true;
   document.title = 'Presenter · ' + DECK_TITLE;
@@ -576,9 +583,19 @@ function clipReport(m) {
   const over = $('.pv-clipover', panel);
   over.hidden = !(m.state === 'playing' || m.state === 'paused');
   if (!over.hidden) {
-    $('b', over).textContent = len ? fmtClip(len - Math.min(done, len)) : fmtClip(done);
-    $('span', over).textContent =
-      (m.state === 'paused' ? 'Paused · ' : '') + (len ? 'left in the clip' : 'into the clip');
+    const left = len ? Math.max(0, len - done) : null;
+    $('.pv-co-state span', over).textContent = m.state === 'paused' ? 'Paused' : 'Playing';
+    $('.pv-co-left', over).textContent = left != null ? fmtClip(left) : fmtClip(done);
+    // When it will end by the clock, so you know where the talk will be.
+    const ends = left != null && m.state === 'playing' ? new Date(Date.now() + left * 1000) : null;
+    $('.pv-co-sub', over).textContent =
+      left == null
+        ? 'into the clip'
+        : ends
+          ? `left · ends at ${ends.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+          : 'left in the clip';
+    $('.pv-co-done', over).textContent = fmtClip(Math.min(done, len || done));
+    $('.pv-co-len', over).textContent = len ? fmtClip(len) : '';
     $('progress', over).value = len ? Math.min(1, done / len) : 0;
     over.classList.toggle('paused', m.state === 'paused');
     over.classList.toggle('ending', Boolean(len) && len - done <= 15);
@@ -1042,12 +1059,12 @@ addEventListener(
       } else if (k === 'p' || k === 'P') openPresenter();
       return;
     }
-    if (k === ' ' && !titleOn && clipBox(slides[i])) {
-      // On a clip slide the space bar only plays, pauses and resumes the clip,
-      // or plays it again once it ends. The arrow keys and clickers move on.
+    if (k === ' ') {
+      // The space bar never moves the deck. On a clip slide it plays, pauses,
+      // resumes or replays the clip. The arrow keys and clickers move on.
       e.preventDefault();
-      clipCommand('toggle');
-    } else if (['ArrowRight', 'PageDown', ' ', 'ArrowDown'].includes(k)) {
+      if (!titleOn && clipBox(slides[i])) clipCommand('toggle');
+    } else if (['ArrowRight', 'PageDown', 'ArrowDown'].includes(k)) {
       e.preventDefault();
       next();
     } else if (['ArrowLeft', 'PageUp', 'ArrowUp', 'Backspace'].includes(k)) {
