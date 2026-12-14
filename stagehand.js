@@ -1042,7 +1042,12 @@ addEventListener(
       } else if (k === 'p' || k === 'P') openPresenter();
       return;
     }
-    if (['ArrowRight', 'PageDown', ' ', 'ArrowDown'].includes(k)) {
+    if (k === ' ' && !titleOn && clipBox(slides[i])) {
+      // On a clip slide the space bar only plays, pauses and resumes the clip,
+      // or plays it again once it ends. The arrow keys and clickers move on.
+      e.preventDefault();
+      clipCommand('toggle');
+    } else if (['ArrowRight', 'PageDown', ' ', 'ArrowDown'].includes(k)) {
       e.preventDefault();
       next();
     } else if (['ArrowLeft', 'PageUp', 'ArrowUp', 'Backspace'].includes(k)) {

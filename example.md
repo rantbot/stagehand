@@ -122,6 +122,15 @@ Notes: A slide that is only a sentence becomes a big statement.
 
 ---
 
+### thoughtbot on YouTube
+## T3 Code and AI coding agents
+
+https://www.youtube.com/watch?v=BqEdAScQpRM&start=0:00&end=1:00
+
+Notes: A YouTube address on its own line becomes a video slide. Next plays the clip from start to end, then the slide comes back. Your window counts down the time left, and the space bar pauses it.
+
+---
+
 ### Your turn
 ## What would you keep for your next project?
 

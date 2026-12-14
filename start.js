@@ -138,9 +138,14 @@ async function readFile(file, handle = null) {
   fileStamp = file.lastModified;
   // Notes for Claude belong to the old version, unless this is the same file saved again.
   if (!sameFile && `${fileName}.md` !== file.name) setNotes([]);
+  const before = markdown;
   useMarkdown(await file.text(), file.name);
   showTab(false);
   rememberHandle(handle);
+  // Always say it worked, since the same file read again changes nothing you can see.
+  flashFileNote(
+    markdown === before ? `Read ${file.name} again, no changes` : `Loaded ${file.name}`,
+  );
   track('made-a-deck-from-markdown');
 }
 
@@ -218,7 +223,13 @@ function handleStore(mode, work) {
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const tx = open.result.transaction('handles', mode);
-      const request = work(tx.objectStore('handles'));
+      let request;
+      try {
+        request = work(tx.objectStore('handles'));
+      } catch (error) {
+        reject(error);
+        return;
+      }
       tx.oncomplete = () => resolve(request?.result);
       tx.onerror = () => reject(tx.error);
     };
