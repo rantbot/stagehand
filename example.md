@@ -20,7 +20,11 @@ Notes: This whole deck is one Markdown file. Each slide is separated by a line w
 2. What we changed, and what it did
 3. What we would keep for next time
 
+Time: 1
+
 Notes: A numbered list becomes numbered points. The small heading above the title is the eyebrow.
+
+A Time line says how many minutes you plan for a slide. Your window shows whether you're ahead or behind, and the line never shows on the slide.
 
 ---
 
@@ -115,6 +119,13 @@ Notes: Code works too, and steps after the language light up lines one click at 
 Ask what someone is trying to do, then get out of the way.
 
 Notes: A slide that is only a sentence becomes a big statement.
+
+---
+
+### Your turn
+## What would you keep for your next project?
+
+Notes: A question on its own gets a slide of its own, set to fit its length.
 
 ---
 
