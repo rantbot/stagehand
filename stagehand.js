@@ -400,7 +400,7 @@ function render(arriving = true) {
     }),
   );
   if (clips && started) {
-    clips.show(titleOn ? null : el, step);
+    clips.show(titleOn ? null : el, step, titleOn ? slides[0] : slides[i + 1] || null);
     clipSurround(clips.state);
   }
   if (presenter) renderPresenter();

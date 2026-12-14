@@ -58,19 +58,22 @@ export const leadOf = (box, lead = DEFAULT_LEAD_S) =>
 
 export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
   let box = null; // the .sh-video showing now
-  let player = null;
+  let player = null; // its player, once YouTube has made it
   let ready = false;
   let state = 'idle';
   let muted = false;
   let wantPlay = false;
-  let priming = false; // playing silently just long enough to show the first frame
   let lastSlide = null;
   let lastStep = 0;
   let pollT = null;
   let blockedT = null;
+  // Players by their .sh-video: the clip showing now, and the next slide's
+  // clip, loaded ahead so its first frame is already there when you arrive.
+  const players = new Map();
 
+  const startOf = el => Math.max(0, (Number(el?.dataset.start) || 0) - leadOf(el, lead));
   const clip = () => ({
-    start: Math.max(0, (Number(box?.dataset.start) || 0) - leadOf(box, lead)),
+    start: startOf(box),
     end: box?.dataset.end ? Number(box.dataset.end) : null,
   });
 
@@ -90,44 +93,24 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
     report(extra);
   }
 
-  function teardown() {
-    clearInterval(pollT);
-    clearTimeout(blockedT);
-    pollT = blockedT = null;
-    try {
-      player?.destroy();
-    } catch {}
-    player = null;
-    ready = false;
-    wantPlay = false;
-    muted = false;
-    if (box) {
-      box.querySelector('.sh-player')?.remove();
-      box.classList.remove('has-still');
-      delete box.dataset.state;
-    }
-    priming = false;
-    box = null;
-    state = 'idle';
-  }
-
-  function cue(el) {
-    box = el;
+  // Makes a player inside a clip's box, out of sight, and shows its first frame.
+  function make(el) {
+    const entry = { el, player: null, ready: false, priming: false };
+    players.set(el, entry);
     const host = document.createElement('div');
     host.className = 'sh-player';
     const target = document.createElement('div');
     host.appendChild(target);
-    box.appendChild(host);
-    setState('cued');
-    const mine = box;
+    el.appendChild(host);
     loadApi()
       .then(YT => {
-        if (box !== mine) return;
-        const { start, end } = clip();
-        player = new YT.Player(target, {
+        if (players.get(el) !== entry) return;
+        const start = startOf(el);
+        const end = el.dataset.end ? Number(el.dataset.end) : null;
+        entry.player = new YT.Player(target, {
           width: 1920,
           height: 1080,
-          videoId: box.dataset.youtube,
+          videoId: el.dataset.youtube,
           playerVars: {
             start: Math.floor(start),
             ...(end ? { end: Math.ceil(end) + 2 } : {}),
@@ -143,15 +126,23 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
           },
           events: {
             onReady: () => {
-              if (box !== mine) return;
-              ready = true;
-              player.setVolume(100);
-              if (wantPlay) play(true);
-              else showStill();
+              if (players.get(el) !== entry) return;
+              entry.ready = true;
+              entry.player.setVolume(100);
+              if (box === el) {
+                player = entry.player;
+                ready = true;
+                if (wantPlay) return play(true);
+              }
+              showStill(entry);
             },
-            onStateChange: e => box === mine && changed(e.data),
+            onStateChange: e => {
+              if (players.get(el) !== entry) return;
+              if (entry.priming) return primed(entry, e.data);
+              if (box === el) changed(e.data);
+            },
             onError: e => {
-              if (box !== mine) return;
+              if (box !== el) return;
               const why =
                 e.data === 101 || e.data === 150
                   ? 'The owner of this video does not allow it to play outside YouTube.'
@@ -160,34 +151,70 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
             },
           },
         });
+        if (box === el) player = entry.player;
       })
       .catch(() => {
-        if (box === mine)
+        if (box === el)
           setState('error', { message: 'YouTube could not be reached from this window.' });
       });
+    return entry;
+  }
+
+  function drop(el) {
+    const entry = players.get(el);
+    if (!entry) return;
+    players.delete(el);
+    try {
+      entry.player?.destroy();
+    } catch {}
+    el.querySelector('.sh-player')?.remove();
+    el.classList.remove('has-still');
+    delete el.dataset.state;
   }
 
   // Every clip of one video shares YouTube's one still, so instead the player
   // plays silently for a moment, pauses, and goes back to the clip's first
   // frame, which then shows behind the card in place of the still.
-  function showStill() {
-    if (!ready || !box) return;
-    priming = true;
-    player.mute();
-    player.seekTo(clip().start, true);
-    player.playVideo();
+  function showStill(entry) {
+    if (!entry || !entry.ready) return;
+    entry.priming = true;
+    entry.player.mute();
+    entry.player.seekTo(startOf(entry.el), true);
+    entry.player.playVideo();
+  }
+
+  function primed(entry, code) {
+    if (code !== 1) return;
+    entry.priming = false;
+    entry.player.pauseVideo();
+    entry.player.seekTo(Number(entry.el.dataset.start) || startOf(entry.el), true);
+    entry.el.classList.add('has-still');
+  }
+
+  function teardown() {
+    clearInterval(pollT);
+    clearTimeout(blockedT);
+    pollT = blockedT = null;
+    if (box) drop(box);
+    player = null;
+    ready = false;
+    wantPlay = false;
+    muted = false;
+    box = null;
+    state = 'idle';
+  }
+
+  // Makes the clip on this slide the one showing, using a player loaded ahead if there is one.
+  function cue(el) {
+    box = el;
+    const entry = players.get(el) || make(el);
+    player = entry.player;
+    ready = entry.ready;
+    setState('cued');
   }
 
   function changed(code) {
     // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
-    if (priming) {
-      if (code !== 1) return;
-      priming = false;
-      player.pauseVideo();
-      player.seekTo(Number(box.dataset.start) || clip().start, true);
-      box.classList.add('has-still');
-      return;
-    }
     if (code === 1) {
       clearTimeout(blockedT);
       if (state !== 'playing') setState('playing');
@@ -199,8 +226,9 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
     if (!box) return;
     wantPlay = true;
     if (!ready) return;
+    const entry = players.get(box);
+    if (entry) entry.priming = false;
     const { start } = clip();
-    priming = false;
     if (fromStart) player.seekTo(start, true);
     player.unMute();
     player.setVolume(100);
@@ -240,7 +268,7 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
       player.pauseVideo();
     } catch {}
     setState('ended');
-    // Cue it at the start again, quietly, so a replay starts at once.
+    // Back to the clip's first frame, quietly, so a replay starts at once.
     setTimeout(() => {
       try {
         if (state === 'ended' && player) {
@@ -257,31 +285,32 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
       loadApi().catch(() => {});
     },
 
-    // Called after every render. Plays only when the clip's own reveal turns
-    // on, so coming back to a clip slide never starts it again by itself.
-    show(slide, step) {
+    // Called after every render, with the slide after this one so its clip can
+    // load ahead. Plays only when the clip's own reveal turns on, so coming
+    // back to a clip slide never starts it again by itself.
+    show(slide, step, nextSlide = null) {
       const el = slide && slide.querySelector('.sh-video');
+      const nextEl = nextSlide && nextSlide.querySelector('.sh-video');
       const same = slide === lastSlide;
       const from = lastStep;
       lastSlide = slide;
       lastStep = step;
-      if (!el) {
-        if (box) teardown();
-        return;
+      if (box && box !== el) teardown();
+      // Only the clip showing and the next one keep a player.
+      for (const other of [...players.keys()]) if (other !== el && other !== nextEl) drop(other);
+      if (el) {
+        if (box !== el) cue(el);
+        if (same && from === 0 && step >= 1) play(true);
+        else if (same && from >= 1 && step === 0) {
+          try {
+            player?.pauseVideo();
+          } catch {}
+          clearInterval(pollT);
+          wantPlay = false;
+          setState('cued');
+        }
       }
-      if (box !== el) {
-        teardown();
-        cue(el);
-      }
-      if (same && from === 0 && step >= 1) play(true);
-      else if (same && from >= 1 && step === 0) {
-        try {
-          player?.pauseVideo();
-        } catch {}
-        clearInterval(pollT);
-        wantPlay = false;
-        setState('cued');
-      }
+      if (nextEl && !players.has(nextEl)) make(nextEl);
     },
 
     command(act) {
@@ -296,7 +325,7 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
       }
       // The clip's times changed: show its new first frame.
       if (act === 'still') {
-        if (state === 'cued' || state === 'ended') showStill();
+        if (state === 'cued' || state === 'ended') showStill(players.get(box));
         return true;
       }
       if (act === 'restart') {

@@ -136,7 +136,11 @@ repository and is not part of this experiment.
   shared window plays the clip muted until YouTube reports playing, pauses,
   seeks to `data-start`, and adds `.has-still`, which shows the paused player
   behind the card instead of the poster (`showStill` in video.js). It goes back
-  to that frame after a clip ends and when its times are edited. The presenter
+  to that frame after a clip ends and when its times are edited. The frame
+  took a second or two to appear, so the next slide's clip loads ahead
+  (`show(slide, step, nextSlide)`): only the clip showing and the next one
+  keep a player. Ran checked that the paused frame shows clean, with no
+  YouTube buttons, in the presentation window. The presenter
   window and the start page have no player, so they still show the poster.
 - **Black around a playing clip, December 2026.** A window that isn't 16 by 9
   showed bars in the theme's color around a clip, light on Paper. The
