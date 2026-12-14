@@ -195,14 +195,21 @@ test('youtube reads every kind of address and its times', () => {
     id: 'j6A2peJlrxw',
     start: 144,
     end: 398,
+    lead: null,
   });
   assert.deepEqual(youtube('https://youtu.be/j6A2peJlrxw?t=2m24s'), {
     id: 'j6A2peJlrxw',
     start: 144,
     end: null,
+    lead: null,
   });
   assert.equal(youtube('https://www.youtube.com/watch?v=j6A2peJlrxw&t=144').start, 144);
   assert.equal(youtube('https://example.com/watch?v=j6A2peJlrxw'), null);
+  assert.equal(youtube('https://youtu.be/j6A2peJlrxw?start=8:26&lead=1').lead, 1);
+  assert.match(
+    markdownToDeck('# T\n\n---\n\nhttps://youtu.be/abcdefghijk?start=8:26&lead=0').html,
+    /data-start="506" data-lead="0"/,
+  );
   assert.equal(seconds('1:02:03'), 3723);
   assert.equal(seconds('6:38'), 398);
 });

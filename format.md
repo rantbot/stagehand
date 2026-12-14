@@ -149,7 +149,8 @@ Notes: About four minutes. Next plays it.
 The slide opens on the video's still, with your heading and how long the clip
 runs. Your next click fades the clip in and plays it from two seconds before
 `start`, so the first word is never cut off. Set `clip-lead` at the top to
-change that. At `end` the
+change that for the whole deck, or add `&lead=1` to one clip's address to
+change it for that clip. At `end` the
 sound fades, the clip stops, and the still and heading come back. Click again
 to move on. Coming back to the slide never starts it by itself.
 

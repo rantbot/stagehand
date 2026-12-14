@@ -37,7 +37,7 @@
 
 import { Sound } from './sound.js';
 import { track } from './experiments-web.js';
-import { Clips, DEFAULT_LEAD_S } from './video.js';
+import { Clips, DEFAULT_LEAD_S, leadOf } from './video.js';
 
 // Slides are designed on a fixed canvas and scaled to fit, so pixel sizes in
 // stagehand.css mean the same thing on a laptop and on a projector.
@@ -543,15 +543,20 @@ function showClipControls(box) {
   const bar = $('.pv-clip', panel);
   bar.hidden = !box;
   if (box === clipShown) return;
+  // Leaving a clip slide clears its countdown and its state, so Now shows the
+  // slide you're on and the clip's slide looks fresh if you come back to it.
+  if (clipShown) delete clipShown.dataset.state;
   clipShown = box;
   $('.pv-clip-note', panel).hidden = true;
+  $('.pv-clipover', panel).hidden = true;
+  $('.pv-clip-time', panel).hidden = false;
+  $('.pv-clip-bar', panel).hidden = false;
   if (!box) return;
-  const start = Math.max(0, (Number(box.dataset.start) || 0) - CLIP_LEAD);
+  const start = Math.max(0, (Number(box.dataset.start) || 0) - leadOf(box, CLIP_LEAD));
   const end = box.dataset.end ? Number(box.dataset.end) : null;
   $('.pv-clip-time', panel).textContent = end ? fmtClip(end - start) : '';
   $('progress', bar).value = 0;
   $('.pv-clip-play', panel).textContent = 'Play clip';
-  $('.pv-clipover', panel).hidden = true;
 }
 const fmtClip = t => {
   const s = Math.max(0, Math.round(t));
@@ -703,7 +708,7 @@ const plan = (() => {
     if (el.dataset.time) return Number(el.dataset.time);
     const box = clipBox(el);
     if (box && box.dataset.end) {
-      const start = Math.max(0, (Number(box.dataset.start) || 0) - CLIP_LEAD);
+      const start = Math.max(0, (Number(box.dataset.start) || 0) - leadOf(box, CLIP_LEAD));
       return Number(box.dataset.end) - start + 20;
     }
     return null;

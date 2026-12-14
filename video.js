@@ -52,6 +52,10 @@ function loadApi() {
 // `clip-lead` in the front matter changes it, and 0 turns it off.
 export const DEFAULT_LEAD_S = 2;
 
+// A clip's own `lead` in its address wins over the deck's.
+export const leadOf = (box, lead = DEFAULT_LEAD_S) =>
+  box?.dataset.lead != null ? Number(box.dataset.lead) : lead;
+
 export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
   let box = null; // the .sh-video showing now
   let player = null;
@@ -65,7 +69,7 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
   let blockedT = null;
 
   const clip = () => ({
-    start: Math.max(0, (Number(box?.dataset.start) || 0) - lead),
+    start: Math.max(0, (Number(box?.dataset.start) || 0) - leadOf(box, lead)),
     end: box?.dataset.end ? Number(box.dataset.end) : null,
   });
 

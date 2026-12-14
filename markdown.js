@@ -73,7 +73,13 @@ export function youtube(src) {
   if (!/^[\w-]{6,20}$/.test(id)) return null;
   const hash = new URLSearchParams(url.hash.slice(1));
   const get = key => url.searchParams.get(key) ?? hash.get(key);
-  return { id, start: seconds(get('start') ?? get('t')), end: seconds(get('end')) };
+  const lead = get('lead');
+  return {
+    id,
+    start: seconds(get('start') ?? get('t')),
+    end: seconds(get('end')),
+    lead: lead != null && /^\d+(\.\d+)?$/.test(lead) ? Number(lead) : null,
+  };
 }
 
 // 2:24, or 1:02:03 past an hour.
@@ -102,7 +108,7 @@ function videoHTML(v) {
     : 'Video';
   const poster = `https://i.ytimg.com/vi/${v.id}/maxresdefault.jpg`;
   return {
-    box: `<div class="sh-video reveal" data-youtube="${escapeHtml(v.id)}"${v.start != null ? ` data-start="${v.start}"` : ''}${v.end != null ? ` data-end="${v.end}"` : ''}><img class="sh-poster" src="${poster}" alt="" onload="if(this.naturalWidth&&this.naturalWidth<200)this.src=this.src.replace('maxresdefault','hqdefault')" onerror="this.onerror=null;this.src=this.src.replace('maxresdefault','hqdefault')"></div>`,
+    box: `<div class="sh-video reveal" data-youtube="${escapeHtml(v.id)}"${v.start != null ? ` data-start="${v.start}"` : ''}${v.end != null ? ` data-end="${v.end}"` : ''}${v.lead != null ? ` data-lead="${v.lead}"` : ''}><img class="sh-poster" src="${poster}" alt="" onload="if(this.naturalWidth&&this.naturalWidth<200)this.src=this.src.replace('maxresdefault','hqdefault')" onerror="this.onerror=null;this.src=this.src.replace('maxresdefault','hqdefault')"></div>`,
     meta: `<p class="video-meta"><span class="play" aria-hidden="true"></span>${escapeHtml(when)}</p>`,
   };
 }
