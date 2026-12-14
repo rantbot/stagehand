@@ -15,7 +15,7 @@
  * player's state goes on .sh-video as data-state, so stagehand.css can fade
  * between the poster and the clip without touching element.style.
  *
- *   const clips = Clips({ onState });
+ *   const clips = Clips({ onState, lead });   lead: seconds to start early
  *   clips.show(slideElement, step);   after every render, with the step showing
  *   clips.command('toggle' | 'restart' | 'unmute');
  *   clips.preload();                  loads YouTube's player script early
@@ -47,7 +47,12 @@ function loadApi() {
   return apiPromise;
 }
 
-export function Clips({ onState = () => {} } = {}) {
+// Clips start this many seconds before their start time, since a start
+// written down from a watch often lands a beat after the first word.
+// `clip-lead` in the front matter changes it, and 0 turns it off.
+export const DEFAULT_LEAD_S = 2;
+
+export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
   let box = null; // the .sh-video showing now
   let player = null;
   let ready = false;
@@ -60,7 +65,7 @@ export function Clips({ onState = () => {} } = {}) {
   let blockedT = null;
 
   const clip = () => ({
-    start: Number(box?.dataset.start) || 0,
+    start: Math.max(0, (Number(box?.dataset.start) || 0) - lead),
     end: box?.dataset.end ? Number(box.dataset.end) : null,
   });
 
@@ -117,7 +122,7 @@ export function Clips({ onState = () => {} } = {}) {
           height: 1080,
           videoId: box.dataset.youtube,
           playerVars: {
-            start,
+            start: Math.floor(start),
             ...(end ? { end: Math.ceil(end) + 2 } : {}),
             autoplay: 0,
             controls: 0,

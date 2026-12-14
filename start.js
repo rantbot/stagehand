@@ -97,7 +97,11 @@ function useMarkdown(text, name) {
   const { meta } = markdownToDeck(markdown);
   dropZone.classList.add('has');
   $('dropTitle').textContent = name || meta.title;
-  $('dropNote').textContent = 'Drop another to replace it';
+  $('dropNote').textContent = fileHandle
+    ? 'Save the file and this updates on its own'
+    : 'Click or drop a newer copy to update it';
+  $('fileBar').hidden = !name || name === 'example.md';
+  $('reload').hidden = !fileHandle;
   $('previewTitle').textContent = meta.title;
   $('previewCount').textContent = `${meta.slides} ${meta.slides === 1 ? 'slide' : 'slides'}`;
 
@@ -118,23 +122,135 @@ function showTab(paste) {
 $('tabFile').addEventListener('click', () => showTab(false));
 $('tabPaste').addEventListener('click', () => showTab(true));
 
-async function readFile(file) {
+// In Chrome and Edge the page keeps a handle on the file it read, so saving
+// the file in your editor updates the deck here, and Reload reads it again.
+// Elsewhere, choosing or dropping a newer copy does the same, whatever its name.
+let fileHandle = null;
+let fileStamp = 0; // the file's lastModified when it was last read
+const canWatch = 'showOpenFilePicker' in window;
+const FILE_CHECK_MS = 1500;
+
+async function readFile(file, handle = null) {
   if (!file) return;
-  setNotes([]);
+  const sameFile =
+    fileHandle && handle && (await fileHandle.isSameEntry(handle).catch(() => false));
+  fileHandle = handle;
+  fileStamp = file.lastModified;
+  // Notes for Claude belong to the old version, unless this is the same file saved again.
+  if (!sameFile && `${fileName}.md` !== file.name) setNotes([]);
   useMarkdown(await file.text(), file.name);
   showTab(false);
+  rememberHandle(handle);
   track('made-a-deck-from-markdown');
 }
 
+async function chooseFile() {
+  if (!canWatch) {
+    fileInput.click();
+    return;
+  }
+  try {
+    const [handle] = await window.showOpenFilePicker({
+      types: [
+        { description: 'Markdown', accept: { 'text/markdown': ['.md', '.markdown', '.txt'] } },
+      ],
+    });
+    await readFile(await handle.getFile(), handle);
+  } catch (error) {
+    if (error.name !== 'AbortError') fileInput.click();
+  }
+}
+
+// Reads the watched file again if it changed since last time, or always when forced.
+async function checkFile(force = false) {
+  if (!fileHandle) return;
+  try {
+    const file = await fileHandle.getFile();
+    if (!force && file.lastModified === fileStamp) return;
+    fileStamp = file.lastModified;
+    useMarkdown(await file.text(), file.name);
+    flashFileNote('Updated from your file');
+  } catch {
+    // Moved, deleted or no longer allowed. Fall back to choosing it again.
+    fileHandle = null;
+    $('reload').hidden = true;
+    $('dropNote').textContent = 'Click or drop a newer copy to update it';
+  }
+}
+setInterval(() => document.visibilityState === 'visible' && checkFile(), FILE_CHECK_MS);
+addEventListener('focus', () => checkFile());
+
+let fileNoteTimer;
+function flashFileNote(text) {
+  const note = $('fileNote');
+  note.textContent = text;
+  note.hidden = false;
+  clearTimeout(fileNoteTimer);
+  fileNoteTimer = setTimeout(() => (note.hidden = true), 2400);
+}
+
 dropZone.addEventListener('click', event => {
-  if (event.target !== fileInput) fileInput.click();
+  if (event.target === fileInput) return;
+  // The drop zone is a label, which would open the file input too.
+  event.preventDefault();
+  chooseFile();
 });
 dropZone.addEventListener('keydown', event => {
   if (event.key !== 'Enter' && event.key !== ' ') return;
   event.preventDefault();
-  fileInput.click();
+  chooseFile();
 });
-fileInput.addEventListener('change', () => readFile(fileInput.files[0]));
+fileInput.addEventListener('change', () => {
+  readFile(fileInput.files[0]);
+  // Cleared so that choosing a file with the same name again still counts.
+  fileInput.value = '';
+});
+$('reload').addEventListener('click', () => checkFile(true));
+$('choose').addEventListener('click', chooseFile);
+
+// The handle is kept in this browser, so after a reload Reconnect can ask for
+// the same file again with one click instead of a trip through the folders.
+const HANDLE_DB = 'stagehand-files';
+function handleStore(mode, work) {
+  return new Promise((resolve, reject) => {
+    const open = window.indexedDB.open(HANDLE_DB, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('handles');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('handles', mode);
+      const request = work(tx.objectStore('handles'));
+      tx.oncomplete = () => resolve(request?.result);
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+}
+function rememberHandle(handle) {
+  if (!canWatch) return;
+  handleStore('readwrite', store =>
+    handle ? store.put(handle, 'last') : store.delete('last'),
+  ).catch(() => {});
+}
+async function offerReconnect() {
+  if (!canWatch || fileHandle) return;
+  const handle = await handleStore('readonly', store => store.get('last')).catch(() => null);
+  if (!handle || `${fileName}.md` !== handle.name) return;
+  const button = $('reload');
+  button.textContent = 'Reconnect';
+  button.title = `Read ${handle.name} again, and keep it in sync`;
+  button.hidden = false;
+  button.addEventListener(
+    'click',
+    async event => {
+      event.stopImmediatePropagation();
+      button.textContent = 'Reload';
+      button.title = '';
+      if ((await handle.requestPermission({ mode: 'read' })) === 'granted') {
+        await readFile(await handle.getFile(), handle);
+      } else button.hidden = true;
+    },
+    { once: true, capture: true },
+  );
+}
 
 // A file dropped anywhere on the page counts, not only on the drop zone.
 for (const type of ['dragenter', 'dragover']) {
@@ -152,12 +268,18 @@ for (const type of ['dragleave', 'drop']) {
 addEventListener('drop', event => {
   const file = event.dataTransfer.files[0];
   if (!file) return;
-  readFile(file);
+  // Asked for straight away, since the drop's items are gone after the event.
+  const item = event.dataTransfer.items[0];
+  const handle = item?.getAsFileSystemHandle ? item.getAsFileSystemHandle() : null;
+  Promise.resolve(handle)
+    .catch(() => null)
+    .then(h => readFile(file, h && h.kind === 'file' ? h : null));
   $('start').scrollIntoView();
 });
 
 let hasPasted = false;
 textArea.addEventListener('input', () => {
+  fileHandle = null;
   useMarkdown(textArea.value);
   if (!hasPasted && textArea.value.trim()) {
     hasPasted = true;
@@ -168,6 +290,7 @@ textArea.addEventListener('input', () => {
 $('example').addEventListener('click', async () => {
   const response = await fetch('example.md');
   setNotes([]);
+  fileHandle = null;
   useMarkdown(await response.text(), 'example.md');
 });
 
@@ -590,6 +713,7 @@ try {
   if (last?.md) {
     useMarkdown(last.md, `${last.name}.md`);
     setNotes(JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'));
+    offerReconnect();
   }
 } catch {
   // Nothing saved, or storage is off.

@@ -50,6 +50,7 @@ Optional, between two `---` lines at the very top of the file.
 | `sound` | A sound bed that plays under the deck, a path or URL to an audio file. |
 | `numbers: off` | Hides slide numbers. |
 | `motion: off` | Turns off carrying headings and pictures between slides. |
+| `clip-lead` | How many seconds before its start time a YouTube clip begins, so the first word is never cut. 2 if you leave it out, 0 for none. |
 
 The five color and font settings work on top of any theme. Use only the ones you
 need. A client's brand is usually `accent`, `font` and maybe `background`.
@@ -113,6 +114,20 @@ is off for anyone whose computer asks for reduced motion.
 Everything after a `Notes:` line on a slide is your script, shown only in your
 window. So is anything in an HTML comment, `<!-- like this -->`.
 
+## Pacing
+
+Add a line like `Time: 5` to a slide for how many minutes you plan to spend
+on it. It also takes `Time: 1:30` and `Time: 90s`, and it never shows on the
+slide. Clip slides plan their own time from the clip. Slides without a time
+share what is left of `length`.
+
+Under the clock, your window shows your time on this slide against its plan,
+and On pace, or how many minutes ahead or behind you are, once it is more
+than a minute either way. The start page warns you if the times add up to
+more than `length`.
+
+## Clicks
+
 Write `(click)` in the script where the next thing should appear. Clicks reveal
 a slide's list items, stats, label rows or cards one at a time, in order.
 
@@ -132,12 +147,15 @@ Notes: About four minutes. Next plays it.
 ```
 
 The slide opens on the video's still, with your heading and how long the clip
-runs. Your next click fades the clip in and plays it from `start`. At `end` the
+runs. Your next click fades the clip in and plays it from two seconds before
+`start`, so the first word is never cut off. Set `clip-lead` at the top to
+change that. At `end` the
 sound fades, the clip stops, and the still and heading come back. Click again
 to move on. Coming back to the slide never starts it by itself.
 
-While it plays, press K to pause and resume, in either window. Your window has
-Pause, Restart and how long is left, beside Now. If Chrome plays it without
+While it plays, your window counts down the time left in large type over the
+slide, and has Pause and Restart beside Now. K pauses and resumes, in either
+window. If Chrome plays it without
 sound, which can happen when nobody has clicked the presentation window in a
 while, your window says so, and one click on the presentation window turns the
 sound on.

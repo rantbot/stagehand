@@ -99,11 +99,32 @@ repository and is not part of this experiment.
   `clip` messages, which drive Pause, Restart and the time left. The card's
   lines rise one by one, since a rise animation on the card would pin its
   opacity and keep it over the playing clip. If Chrome refuses sound, the clip
-  plays muted and the next click on the shared window unmutes it.
+  plays muted and the next click on the shared window unmutes it. Clips start
+  `clip-lead` seconds (2 by default) before `start`, since Ran's first try
+  cut off the speaker's opening words, and the presenter window counts down
+  the time left in large type over Now (`.pv-clipover`).
+- **The file stays connected, December 2026.** Choosing the same file name
+  again did nothing, since a file input only reports a change. The input is
+  now cleared after each read, and in Chrome the start page keeps a
+  FileSystemFileHandle (from the picker or the drop), rereads it when it
+  changes, and offers Reconnect after a reload from the handle kept in
+  IndexedDB.
+- **A small presenter window keeps the script beside the slides, December
+  2026.** It used to stack under 960px, which put the notes below the fold.
+  Under 1100px it tightens, under 560px tall it drops the next slide, and only
+  under 620px wide does it stack, with a small slide over the script.
 - **Layouts that fit their words, December 2026.** A question on its own
   (`ask`) and a one sentence statement are sized short, mid or long by word
   count, and a short list alone under its heading is `roomy`. Before this,
   a long question took the 150px section size and ran off the slide.
+- **Pacing, December 2026.** Ran wanted to know how long to spend on each
+  slide without watching the clock. A `Time:` line on a slide becomes
+  `data-time` in seconds (`duration` in markdown.js). The presenter window
+  plans each slide from its own time, then a clip's length plus 20 seconds,
+  and shares what is left of `length` among the rest. Under the clock it shows
+  time on this slide against its plan, and On pace or minutes ahead or behind
+  once the drift passes a minute, so it stays quiet when things are fine. The
+  clock reads hours past 60 minutes, since 135:00 looked alarming.
 - **The crossfade holds the outgoing slide still** (`.leaving`) so nothing dips
   to black or snaps back mid fade.
 

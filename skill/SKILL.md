@@ -124,6 +124,11 @@ these.
 | A slide that is only a question, like `## What stood out to you?` | The question under a short rule, set to fit its length. |
 | A YouTube address on its own line, with a heading and label if you like | A video slide. The clip plays on your next click. See Videos below. |
 
+When the person gives a schedule, add a `Time: 5` line (minutes, or `1:30`)
+to each slide, and set `length` to the total. The speaker's window then says
+whether they are ahead or behind. Leave clock times like "2:05 pm" out of the
+notes, since the window keeps time for them.
+
 The speaker's script is everything after a `Notes:` line on a slide, or anything
 in an HTML comment, `<!-- like this -->`. Lines in the notes starting with a
 capital label and a colon, like `SOURCES:` or `TODO:`, are kept out of the

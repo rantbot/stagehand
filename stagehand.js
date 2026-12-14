@@ -37,7 +37,7 @@
 
 import { Sound } from './sound.js';
 import { track } from './experiments-web.js';
-import { Clips } from './video.js';
+import { Clips, DEFAULT_LEAD_S } from './video.js';
 
 // Slides are designed on a fixed canvas and scaled to fit, so pixel sizes in
 // stagehand.css mean the same thing on a laptop and on a projector.
@@ -99,7 +99,7 @@ const panel = make(
   `
   <header class="pv-top">
     <div class="pv-id"><span class="pv-mark"></span><span class="pv-link">Looking for the presentation window…</span></div>
-    <div class="pv-clock"><div class="pv-time"><span class="pv-el">0:00</span><span class="pv-of"></span></div><div class="pv-prog"><i></i></div></div>
+    <div class="pv-clock"><div class="pv-time"><span class="pv-el">0:00</span><span class="pv-of"></span></div><div class="pv-prog"><i></i></div><div class="pv-pace" hidden><span class="pv-slidet"></span><span class="pv-paceword"></span></div></div>
     <div class="pv-util">
       <button class="pv-sound" type="button" aria-pressed="true">Sound on</button>
       <input class="pv-vol" type="range" min="0" max="1" step="0.05" value="0.7" aria-label="Volume">
@@ -244,10 +244,12 @@ const send = m => {
 // window how they are going. This posts straight to the channel, since a clip
 // can change while a message from the other window is being applied.
 const hasClips = slides.some(s => s.querySelector('.sh-video'));
+const CLIP_LEAD = deck.dataset.clipLead != null ? Number(deck.dataset.clipLead) : DEFAULT_LEAD_S;
 const clips = presenter
   ? null
   : Clips({
       onState: c => ch && ch.postMessage({ type: 'clip', from: 'audience', i, ...c }),
+      lead: CLIP_LEAD,
     });
 const clipBox = el => el && el.querySelector('.sh-video');
 
@@ -258,6 +260,11 @@ if (presenter) {
   document.body.classList.add('presenter');
   started = true;
   pvCur.appendChild(stage);
+  // A big countdown over Now while a clip plays, in this window only.
+  pvCur.appendChild(
+    make('div', 'pv-clipover', '<b></b><span></span><progress max="1" value="0"></progress>'),
+  );
+  $('.pv-clipover', pvCur).hidden = true;
   document.title = 'Presenter · ' + DECK_TITLE;
 }
 
@@ -532,11 +539,12 @@ function showClipControls(box) {
   clipShown = box;
   $('.pv-clip-note', panel).hidden = true;
   if (!box) return;
-  const start = Number(box.dataset.start) || 0;
+  const start = Math.max(0, (Number(box.dataset.start) || 0) - CLIP_LEAD);
   const end = box.dataset.end ? Number(box.dataset.end) : null;
   $('.pv-clip-time', panel).textContent = end ? fmtClip(end - start) : '';
   $('progress', bar).value = 0;
   $('.pv-clip-play', panel).textContent = 'Play clip';
+  $('.pv-clipover', panel).hidden = true;
 }
 const fmtClip = t => {
   const s = Math.max(0, Math.round(t));
@@ -564,7 +572,19 @@ function clipReport(m) {
       : len
         ? fmtClip(len - Math.min(done, len)) + ' left'
         : fmtClip(done);
-  $('progress', panel).value = m.state === 'ended' ? 1 : len ? Math.min(1, done / len) : 0;
+  $('.pv-clip progress', panel).value = m.state === 'ended' ? 1 : len ? Math.min(1, done / len) : 0;
+  const over = $('.pv-clipover', panel);
+  over.hidden = !(m.state === 'playing' || m.state === 'paused');
+  if (!over.hidden) {
+    $('b', over).textContent = len ? fmtClip(len - Math.min(done, len)) : fmtClip(done);
+    $('span', over).textContent =
+      (m.state === 'paused' ? 'Paused · ' : '') + (len ? 'left in the clip' : 'into the clip');
+    $('progress', over).value = len ? Math.min(1, done / len) : 0;
+    over.classList.toggle('paused', m.state === 'paused');
+    over.classList.toggle('ending', Boolean(len) && len - done <= 15);
+  }
+  $('.pv-clip-time', panel).hidden = !over.hidden;
+  $('.pv-clip-bar', panel).hidden = !over.hidden;
   const note = $('.pv-clip-note', panel);
   const msg =
     m.state === 'error'
@@ -656,16 +676,73 @@ function presenterTitle() {
   preview(0, 0);
   markDots();
 }
+// The plan for each slide, in seconds. A slide's own Time line comes first, then
+// a clip's length, and the rest of the talk's length is shared by the slides
+// left over. Behind or ahead compares the clock with where the plan says you
+// should be: the start of this slide, plus your time on it up to its share.
+const PACE_SLACK_S = 60; // within a minute either way reads as on pace
+const plan = (() => {
+  const own = slides.map(el => {
+    if (el.dataset.time) return Number(el.dataset.time);
+    const box = clipBox(el);
+    if (box && box.dataset.end) {
+      const start = Math.max(0, (Number(box.dataset.start) || 0) - CLIP_LEAD);
+      return Number(box.dataset.end) - start + 20;
+    }
+    return null;
+  });
+  const set = own.filter(v => v != null);
+  const left = own.length - set.length;
+  const share = left ? Math.max(0, LENGTH - set.reduce((a, b) => a + b, 0)) / left : 0;
+  const each = own.map(v => (v != null ? v : share));
+  const starts = each.map((_, k) => each.slice(0, k).reduce((a, b) => a + b, 0));
+  return { each, starts, timed: set.length > 0 };
+})();
+let slideT0 = null; // when the presenter arrived on this slide
+let paceI = -1;
+
 function tick() {
   if (!presenter) return;
+  if (paceI !== i || slideT0 === null) {
+    paceI = i;
+    slideT0 = Date.now();
+  }
   const secs = t0 === null ? 0 : Math.floor((Date.now() - t0) / 1000);
-  const fmt = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  // Past an hour the clock reads 1:05:00, not 65:00.
+  const fmt = s =>
+    s >= 3600
+      ? Math.floor(s / 3600) +
+        ':' +
+        String(Math.floor((s % 3600) / 60)).padStart(2, '0') +
+        ':' +
+        String(s % 60).padStart(2, '0')
+      : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   $('.pv-el', panel).textContent = fmt(secs);
   $('.pv-el', panel).classList.toggle('over', secs > LENGTH);
   $('.pv-of', panel).textContent = '/ ' + fmt(LENGTH);
   const bar = $('.pv-prog i', panel);
   bar.style.width = Math.min(100, (secs / LENGTH) * 100) + '%';
   bar.classList.toggle('over', secs > LENGTH);
+
+  const pace = $('.pv-pace', panel);
+  pace.hidden = t0 === null || titleOn;
+  if (pace.hidden) return;
+  const onSlide = Math.floor((Date.now() - slideT0) / 1000);
+  const share = Math.round(plan.each[i]);
+  const slideT = $('.pv-slidet', panel);
+  slideT.textContent = `This slide ${fmt(onSlide)} of ${fmt(share)}`;
+  slideT.classList.toggle('over', onSlide > share);
+  const drift = secs - (plan.starts[i] + Math.min(onSlide, share));
+  const word = $('.pv-paceword', panel);
+  const mins = Math.round(Math.abs(drift) / 60);
+  word.className = 'pv-paceword';
+  if (drift >= PACE_SLACK_S) {
+    word.textContent = `${mins} min behind`;
+    word.classList.add('behind');
+  } else if (drift <= -PACE_SLACK_S) {
+    word.textContent = `${mins} min ahead`;
+    word.classList.add('ahead');
+  } else word.textContent = 'On pace';
 }
 function toggleEdit(on) {
   const eb = $('.edit', panel);
@@ -708,6 +785,7 @@ if (presenter) {
   });
   onPress($('.pv-restart', panel), () => {
     t0 = null;
+    slideT0 = null;
     tick();
     send({ type: 'restart' });
     track('started-over');

@@ -191,8 +191,31 @@ function splitWithLines(body) {
     .filter(p => p.text.replace(/<!--[\s\S]*?-->/g, '').trim() || /<!--/.test(p.text));
 }
 
+// A slide's planned time, from a line like `Time: 13 min`, `Time: 90s` or
+// `Time: 1:30`. A bare number is minutes. Returns seconds, or null.
+const TIME_LINE = /^[ \t]*time[ \t]*:[ \t]*([^\n]*?)[ \t]*$/im;
+export function duration(value) {
+  const v = String(value ?? '')
+    .trim()
+    .toLowerCase();
+  let m;
+  if ((m = v.match(/^(\d+(?:\.\d+)?)\s*(?:m|min|mins|minutes?)?$/))) return Math.round(m[1] * 60);
+  if ((m = v.match(/^(\d+(?:\.\d+)?)\s*(?:s|sec|secs|seconds?)$/))) return Math.round(Number(m[1]));
+  if ((m = v.match(/^(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hours?)$/))) return Math.round(m[1] * 3600);
+  if (/^\d+:\d{2}$/.test(v)) return seconds(v);
+  return null;
+}
+
 // Pulls the script out of a slide: HTML comments, and anything after a Notes: or ??? line.
+// A Time: line anywhere on the slide is taken out too, as its planned time.
 function takeNotes(src) {
+  let time = null;
+  let timeText = null;
+  src = src.replace(TIME_LINE, (_, t) => {
+    timeText = t;
+    time = duration(t);
+    return '';
+  });
   const notes = [];
   src = src.replace(/<!--([\s\S]*?)-->/g, (_, c) => {
     notes.push(c.trim());
@@ -205,7 +228,7 @@ function takeNotes(src) {
     notes.unshift([first, ...lines.slice(at + 1)].join('\n').trim());
     src = lines.slice(0, at).join('\n');
   }
-  return { src, notes: notes.filter(Boolean).join('\n\n') };
+  return { src, notes: notes.filter(Boolean).join('\n\n'), time, timeText };
 }
 
 /* ---------- blocks ---------- */
@@ -386,7 +409,7 @@ function render(b, reveal) {
 // One slide as a <section>, its layout chosen from what is on it. The rules run
 // in order and the first that fits wins, the same order format.md lists them.
 // index is the slide's place among the sections, used to alternate photo sides.
-function slideHTML(src, notes, index) {
+function slideHTML(src, notes, index, time = null) {
   const blockList = blocks(src);
   const clicks = (notes.match(/\(click\)/gi) || []).length;
   const reveal = { left: clicks };
@@ -404,6 +427,7 @@ function slideHTML(src, notes, index) {
     blockList[0] && blockList[0].type === 'h' && blockList[0].level <= 2 ? blockList.shift() : null;
   const title = head ? plainText(head.text) : '';
   if (title) attrs.push(`data-title="${escapeHtml(title)}"`);
+  if (time) attrs.push(`data-time="${time}"`);
   const eb = eyebrow ? `<p class="eyebrow">${inline(eyebrow)}</p>` : '';
   let body = '';
 
@@ -661,7 +685,7 @@ export function markdownToDeck(text) {
   }
   if (!card && meta.title) card = titleCard('', '', meta);
   const title = meta.title || 'Untitled';
-  const sections = slides.map((s, i) => slideHTML(s.src, s.notes, i));
+  const sections = slides.map((s, i) => slideHTML(s.src, s.notes, i, s.time));
   const attrs = [
     `data-title="${escapeHtml(title)}"`,
     `data-length="${escapeHtml(meta.length || meta.minutes || Math.max(3, Math.round(sections.length * 0.75)))}"`,
@@ -669,6 +693,8 @@ export function markdownToDeck(text) {
   if (meta.sound) attrs.push(`data-sound="${escapeHtml(meta.sound)}"`);
   if ((meta.numbers || '').toLowerCase() === 'off') attrs.push('data-numbers="off"');
   if ((meta.motion || '').toLowerCase() === 'off') attrs.push('data-motion="off"');
+  if (/^\d+(\.\d+)?$/.test(meta['clip-lead'] || ''))
+    attrs.push(`data-clip-lead="${meta['clip-lead']}"`);
   if (
     (meta.grain || '').toLowerCase() === 'off' ||
     ((meta.theme || '').toLowerCase() !== 'classic' && meta.grain !== 'on')
@@ -755,12 +781,16 @@ export function checkMarkdown(text) {
       add(0, 0, 'error', `${key} needs a font name from Google Fonts, like Space Grotesk.`);
     }
   }
+  if (meta['clip-lead'] && !/^\d+(\.\d+)?$/.test(meta['clip-lead'])) {
+    add(0, 0, 'warn', 'clip-lead should be a number of seconds, like 2.');
+  }
   if (meta.length && !/^\d+(\.\d+)?$/.test(meta.length)) {
     add(0, 0, 'warn', 'length should be a number of minutes, like 10.');
   }
 
   // Each slide.
   const parts = splitWithLines(body);
+  let plannedTotal = 0;
   const firstIsCard = parts.length > 0 && isTitleCard(blocks(takeNotes(parts[0].text).src));
 
   parts.forEach((part, index) => {
@@ -784,8 +814,12 @@ export function checkMarkdown(text) {
       );
     }
 
-    const { src, notes } = takeNotes(part.text);
+    const { src, notes, time, timeText } = takeNotes(part.text);
     const blockList = blocks(src);
+    if (timeText != null && !time) {
+      add(slide, lineOf(/^\s*time\s*:/i), 'warn', 'Time should be minutes, like 5 or 2:30.');
+    }
+    if (time && !(index === 0 && firstIsCard)) plannedTotal += time;
 
     for (const b of blockList) {
       if (
@@ -847,6 +881,16 @@ export function checkMarkdown(text) {
       }
     }
   });
+
+  const length = Number(meta.length || meta.minutes) * 60;
+  if (length && plannedTotal > length + 30) {
+    add(
+      0,
+      0,
+      'warn',
+      `The slides' times add up to ${Math.round(plannedTotal / 60)} minutes, more than the ${Math.round(length / 60)} in length.`,
+    );
+  }
 
   return {
     issues,
