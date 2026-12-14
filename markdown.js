@@ -35,6 +35,78 @@ const escapeHtml = s =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
+/* ---------- YouTube clips ---------- */
+
+// "2:24", "1:02:03", "144", "2m24s" or "1h2m3s" as seconds, or null.
+export function seconds(value) {
+  const v = String(value ?? '').trim();
+  if (!v) return null;
+  if (/^\d+(\.\d+)?$/.test(v)) return Math.round(Number(v));
+  if (/^\d+(:\d{1,2}){1,2}$/.test(v)) return v.split(':').reduce((t, n) => t * 60 + Number(n), 0);
+  const m = v.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i);
+  if (m && (m[1] || m[2] || m[3])) return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+  return null;
+}
+
+/**
+ * Reads a YouTube address into the video's id and the clip's start and end in
+ * seconds. Takes watch, youtu.be, embed, shorts and live addresses, with start
+ * from `start` or `t` and end from `end`. Returns null for anything else.
+ *
+ * @param {string} src
+ * @returns {{ id: string, start: number|null, end: number|null } | null}
+ */
+export function youtube(src) {
+  let url;
+  try {
+    url = new URL(String(src).replace(/&amp;/g, '&'));
+  } catch {
+    return null;
+  }
+  const host = url.hostname.replace(/^(www|m|music)\./, '');
+  let id = '';
+  if (host === 'youtu.be') id = url.pathname.slice(1);
+  else if (/^youtube(-nocookie)?\.com$/.test(host)) {
+    const path = url.pathname.match(/^\/(?:embed|shorts|live|v)\/([^/?#]+)/);
+    id = path ? path[1] : url.searchParams.get('v') || '';
+  }
+  if (!/^[\w-]{6,20}$/.test(id)) return null;
+  const hash = new URLSearchParams(url.hash.slice(1));
+  const get = key => url.searchParams.get(key) ?? hash.get(key);
+  return { id, start: seconds(get('start') ?? get('t')), end: seconds(get('end')) };
+}
+
+// 2:24, or 1:02:03 past an hour.
+export function clock(total) {
+  const t = Math.max(0, Math.round(total));
+  const h = Math.floor(t / 3600),
+    m = Math.floor((t % 3600) / 60),
+    s = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+// A clip's length in words, like "4 min" or "50 sec".
+function clipLength(start, end) {
+  const t = end - start;
+  return t < 90 ? `${Math.max(1, Math.round(t / 5) * 5)} sec` : `${Math.round(t / 60)} min`;
+}
+
+// A YouTube clip filling the slide. stagehand.js plays it on the slide's one
+// reveal and shows the poster and the card before and after. The poster is
+// YouTube's own still, falling back to the smaller one some videos only have.
+function videoHTML(v) {
+  const range = v.start != null || v.end != null;
+  const start = v.start ?? 0;
+  const when = range
+    ? `${clock(start)} to ${v.end != null ? clock(v.end) : 'the end'}${v.end != null && v.end > start ? ` · ${clipLength(start, v.end)}` : ''}`
+    : 'Video';
+  const poster = `https://i.ytimg.com/vi/${v.id}/maxresdefault.jpg`;
+  return {
+    box: `<div class="sh-video reveal" data-youtube="${escapeHtml(v.id)}"${v.start != null ? ` data-start="${v.start}"` : ''}${v.end != null ? ` data-end="${v.end}"` : ''}><img class="sh-poster" src="${poster}" alt="" onload="if(this.naturalWidth&&this.naturalWidth<200)this.src=this.src.replace('maxresdefault','hqdefault')" onerror="this.onerror=null;this.src=this.src.replace('maxresdefault','hqdefault')"></div>`,
+    meta: `<p class="video-meta"><span class="play" aria-hidden="true"></span>${escapeHtml(when)}</p>`,
+  };
+}
+
 /**
  * Inline Markdown inside one line: code, images, links, bold and italics.
  * Everything else is escaped, so the result is safe to put in a page.
@@ -216,7 +288,11 @@ function blocks(src) {
       para.push(lines[i++].trim());
     const text = para.join(' ');
     const img = text.match(/^!\[([^\]]*)\]\(([^)\s]+)[^)]*\)$/);
-    out.push(img ? { type: 'img', alt: img[1], src: img[2] } : { type: 'p', text });
+    // A YouTube address on its own, as a picture, a link or bare, is a clip.
+    const link = text.match(/^\[([^\]]*)\]\(([^)\s]+)\)$/) || text.match(/^<?(https?:\/\/\S+?)>?$/);
+    const clip = youtube(img ? img[2] : link ? link[link.length - 1] : '');
+    if (clip) out.push({ type: 'video', alt: img ? img[1] : link[2] ? link[1] : '', ...clip });
+    else out.push(img ? { type: 'img', alt: img[1], src: img[2] } : { type: 'p', text });
   }
   return out;
 }
@@ -334,10 +410,27 @@ function slideHTML(src, notes, index) {
   const kinds = blockList.map(b => b.type);
   const img = blockList.find(b => b.type === 'img');
   const quote = blockList.find(b => b.type === 'quote');
+  const video = blockList.find(b => b.type === 'video');
+  const wordsIn = text => plainText(text).split(/\s+/).filter(Boolean).length;
 
-  if ((head && head.level === 1) || (head && !blockList.length)) {
+  if (video) {
+    // A YouTube clip. The heading, label and any line under them sit on a card
+    // over the poster, and the clip fills the slide when it plays.
+    classes.push('video-slide', 'bare');
+    attrs.push('data-number="off"');
+    const { box, meta } = videoHTML(video);
+    const heading = head || (video.alt ? { type: 'h', level: 2, text: video.alt } : null);
+    if (!title && heading) attrs.push(`data-title="${escapeHtml(plainText(heading.text))}"`);
+    const rest = blockList.filter(b => b !== video);
+    body = `${box}<div class="video-card stack">${eb}${heading ? `<h2>${inline(heading.text)}</h2>` : ''}${rest.map(b => render(b, { left: 0 })).join('')}${meta}</div>`;
+  } else if ((head && head.level === 1) || (head && !blockList.length)) {
     // A heading on its own opens a section.
     classes.push('divider');
+    // A question on its own is set to fit its length, under a short rule.
+    if (/\?\s*\**\s*$/.test(head.text) && !/^\s*\d{1,2}[.):]?\s/.test(head.text)) {
+      const n = wordsIn(head.text);
+      classes.push('ask', n <= 6 ? 'short' : n <= 12 ? 'mid' : 'long');
+    }
     const num = head.text.match(/^\s*(\d{1,2})[.):]?\s+(.+)$/);
     const n = num ? num[1].padStart(2, '0') : '';
     body = `${eb}${n ? `<p class="big-num">${n}</p>` : ''}<h1>${inline(num ? num[2] : head.text)}</h1>${blockList.map(b => (b.type === 'p' ? `<p class="lede">${inline(b.text)}</p>` : render(b, reveal))).join('')}`;
@@ -401,8 +494,21 @@ function slideHTML(src, notes, index) {
             : render(b, reveal),
         )
         .join('');
-    if (!head && blockList.length === 1 && blockList[0].type === 'p')
-      classes.push('centered', 'statement');
+    // A short list alone under its heading is set larger, so it fills the slide.
+    if (
+      blockList.length === 1 &&
+      blockList[0].type === 'list' &&
+      blockList[0].items.length <= 4 &&
+      !body.includes('class="columns') &&
+      !body.includes('class="rows') &&
+      wordsIn(blockList[0].items.join(' ')) <= 44
+    )
+      classes.push('roomy');
+    if (!head && blockList.length === 1 && blockList[0].type === 'p') {
+      // A statement is set larger the fewer words it has.
+      const n = wordsIn(blockList[0].text);
+      classes.push('centered', 'statement', n <= 8 ? 'short' : n > 22 ? 'long' : 'mid');
+    }
   }
 
   const cls = classes.length ? ` class="${classes.join(' ')}"` : '';

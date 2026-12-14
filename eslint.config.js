@@ -19,6 +19,8 @@ const browser = [
   'setTimeout',
   'clearTimeout',
   'setInterval',
+  'clearInterval',
+  'setInterval',
   'requestAnimationFrame',
   'addEventListener',
   'innerWidth',

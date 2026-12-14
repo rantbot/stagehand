@@ -120,7 +120,9 @@ these.
 | A list of `- **Label**: value` lines | Labels and values lined up in two columns. |
 | `1.` numbered or `-` bulleted lists | Numbered points, or points with an accent dash. |
 | A table or a fenced code block | A styled table, or a code panel. |
-| A slide that is only one sentence | A big centered statement. |
+| A slide that is only one sentence | A big centered statement, larger the shorter it is. |
+| A slide that is only a question, like `## What stood out to you?` | The question under a short rule, set to fit its length. |
+| A YouTube address on its own line, with a heading and label if you like | A video slide. The clip plays on your next click. See Videos below. |
 
 The speaker's script is everything after a `Notes:` line on a slide, or anything
 in an HTML comment, `<!-- like this -->`. Lines in the notes starting with a
@@ -138,6 +140,15 @@ the same list: every code block closed, every setting valid, no slide over about
 70 words, no list over six items, no heading over twelve words, and no more
 `(click)` cues than things to reveal, and code steps only name lines the code has. If you can run code, `checkMarkdown` in
 https://rantbot.github.io/stagehand/markdown.js returns the same list.
+
+A YouTube address on its own line makes a video slide. Keep the person's
+`start` and `end` times, like `https://www.youtube.com/watch?v=ID&start=2:24&end=6:38`,
+put a `### Label` and `## Heading` above it, and leave nothing else on the slide.
+The clip plays on the next click, so a `(click)` is not needed in the notes.
+Convert `youtube.com/embed/` addresses the same way, they work as they are.
+
+A question the room will discuss works best on its own slide, as a heading of
+twelve words or fewer, with the full wording the speaker will say in the notes.
 
 Pictures are paths relative to where the deck is hosted. Ask for the files if
 the talk needs real photos, and leave a clearly named placeholder otherwise.

@@ -87,6 +87,23 @@ repository and is not part of this experiment.
   thoughtbot/experiments under `content/stagehand/app/` until then. Ran wanted
   it on his own account. Decks made before the move load their styles from the
   old address, which no longer exists, so they need their links pointed here.
+- **YouTube clips, December 2026.** Ran needed several clips of one talk,
+  each from a start to an end time, for a management offsite. A YouTube
+  address on its own line becomes a `video-slide` (`videoHTML` in
+  markdown.js) whose one reveal is the clip, so the presenter's Next plays it
+  and Back never replays it. `video.js` runs only in the shared window. It
+  cues the player out of sight on arrival, fades it in on the reveal, fades
+  the sound over the last moments and stops at `end` itself (the embed's own
+  end shows YouTube's suggestions), then the poster and card come back. Its
+  state goes on `.sh-video` as `data-state`, and to the presenter window as
+  `clip` messages, which drive Pause, Restart and the time left. The card's
+  lines rise one by one, since a rise animation on the card would pin its
+  opacity and keep it over the playing clip. If Chrome refuses sound, the clip
+  plays muted and the next click on the shared window unmutes it.
+- **Layouts that fit their words, December 2026.** A question on its own
+  (`ask`) and a one sentence statement are sized short, mid or long by word
+  count, and a short list alone under its heading is `roomy`. Before this,
+  a long question took the 150px section size and ran off the slide.
 - **The crossfade holds the outgoing slide still** (`.leaving`) so nothing dips
   to black or snaps back mid fade.
 

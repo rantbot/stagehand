@@ -74,7 +74,9 @@ these.
 | A list of `- **Label**: value` lines | Labels and values lined up in two columns. |
 | `1.` numbered or `-` bulleted lists | Numbered points, or points with an accent dash. |
 | A table or a fenced code block | A styled table, or a code panel. |
-| A slide that is only one sentence | A big centered statement. |
+| A slide that is only one sentence | A big centered statement, larger the shorter it is. |
+| A slide that is only a question, like `## What stood out to you?` | The question under a short rule, set to fit its length. |
+| A YouTube address on its own line, with a heading and label if you like | A video slide. The clip plays on your next click. See Videos below. |
 
 Words in single `*asterisks*` pick up the accent color in headings.
 
@@ -114,6 +116,36 @@ window. So is anything in an HTML comment, `<!-- like this -->`.
 Write `(click)` in the script where the next thing should appear. Clicks reveal
 a slide's list items, stats, label rows or cards one at a time, in order.
 
+## Videos
+
+Put a YouTube address on its own line, as a plain address, a link or a
+picture. Add `start` and `end` to play only part of it. They take seconds, or
+times like `2:24` and `1:02:03`.
+
+```markdown
+### Globant at Converge
+## The Madrid story and the new formula
+
+https://www.youtube.com/watch?v=j6A2peJlrxw&start=2:24&end=6:38
+
+Notes: About four minutes. Next plays it.
+```
+
+The slide opens on the video's still, with your heading and how long the clip
+runs. Your next click fades the clip in and plays it from `start`. At `end` the
+sound fades, the clip stops, and the still and heading come back. Click again
+to move on. Coming back to the slide never starts it by itself.
+
+While it plays, press K to pause and resume, in either window. Your window has
+Pause, Restart and how long is left, beside Now. If Chrome plays it without
+sound, which can happen when nobody has clicked the presentation window in a
+while, your window says so, and one click on the presentation window turns the
+sound on.
+
+Clips need an internet connection, and a few videos are not allowed to play
+outside YouTube. Your window tells you when that happens. Try each clip once
+before the talk.
+
 ## Pictures
 
 Pictures are paths relative to where the deck is hosted, or full `https`
@@ -127,7 +159,7 @@ The start page checks a deck as you type and points to the slide and line.
 - A code block that is never closed.
 - A setting it does not understand, like a color that is not a hex value or a
   theme that does not exist.
-- A picture that does not load.
+- A picture that does not load. A YouTube address on its own line is a video, not a picture.
 - A slide that runs off the bottom, or had its type shrunk twice to fit.
 - More than about 70 words on one slide, a list longer than six items, or a
   heading longer than twelve words.

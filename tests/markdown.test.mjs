@@ -10,6 +10,8 @@ import {
   brandStyle,
   withFrontMatter,
   inline,
+  youtube,
+  seconds,
   codeSteps,
 } from '../markdown.js';
 
@@ -60,7 +62,7 @@ test('each layout rule picks the layout format.md promises', () => {
     ['## Side\n\n![A view](view.jpg)\n\nText beside it', /<div class="photo right">/],
     ['## Plan\n\n### Keep\nOne.\n\n### Change\nTwo.', /<div class="columns cards">/],
     ['## Team\n\n- **Team**: Three people\n- **Length**: Eight weeks', /<div class="rows">/],
-    ['One sentence, nothing else.', /class="centered statement"/],
+    ['One sentence, nothing else.', /class="centered statement short"/],
     ['## Data\n\n| A | B |\n| --- | --- |\n| 1 | 2 |', /<table class="table">/],
   ];
   for (const [slide, expected] of cases) assert.match(deckOf(slide), expected, slide);
@@ -186,4 +188,52 @@ test('code steps that name a missing line are flagged', () => {
 
 test('motion: off reaches the deck', () => {
   assert.match(markdownToDeck('---\nmotion: off\n---\n\n## Hi').html, /data-motion="off"/);
+});
+
+test('youtube reads every kind of address and its times', () => {
+  assert.deepEqual(youtube('https://www.youtube.com/embed/j6A2peJlrxw?start=144&end=398'), {
+    id: 'j6A2peJlrxw',
+    start: 144,
+    end: 398,
+  });
+  assert.deepEqual(youtube('https://youtu.be/j6A2peJlrxw?t=2m24s'), {
+    id: 'j6A2peJlrxw',
+    start: 144,
+    end: null,
+  });
+  assert.equal(youtube('https://www.youtube.com/watch?v=j6A2peJlrxw&t=144').start, 144);
+  assert.equal(youtube('https://example.com/watch?v=j6A2peJlrxw'), null);
+  assert.equal(seconds('1:02:03'), 3723);
+  assert.equal(seconds('6:38'), 398);
+});
+
+test('a YouTube picture, link or bare address becomes a clip slide', () => {
+  for (const line of [
+    '![Clip](https://www.youtube.com/embed/abcdefghijk?start=144&end=398)',
+    '[Clip](https://youtu.be/abcdefghijk?t=144&end=398)',
+    'https://www.youtube.com/watch?v=abcdefghijk&start=144&end=398',
+  ]) {
+    const { html } = markdownToDeck(`# T\n\n---\n\n### Label\n## The heading\n\n${line}`);
+    assert.match(html, /class="video-slide bare"/, line);
+    assert.match(html, /data-youtube="abcdefghijk" data-start="144" data-end="398"/, line);
+    assert.match(html, /2:24 to 6:38 · 4 min/, line);
+    assert.match(html, /<p class="eyebrow">Label<\/p><h2>The heading<\/h2>/, line);
+  }
+  const { issues } = checkMarkdown(
+    '# T\n\n---\n\n## Clip\n\n![Clip](https://youtu.be/abcdefghijk)',
+  );
+  assert.deepEqual(issues, []);
+});
+
+test('a question on its own is sized to its length', () => {
+  const ask = text => markdownToDeck(`# T\n\n---\n\n## ${text}`).html;
+  assert.match(ask('What stood out to you?'), /class="divider ask short"/);
+  assert.match(ask('Which clients would we go after, and what would we sell them?'), /ask mid/);
+  assert.match(
+    ask(
+      'Should we keep leading our team by example with AI, or is it time to set a clear direction?',
+    ),
+    /ask long/,
+  );
+  assert.doesNotMatch(ask('A heading'), /ask/);
 });

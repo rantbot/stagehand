@@ -37,6 +37,7 @@
 
 import { Sound } from './sound.js';
 import { track } from './experiments-web.js';
+import { Clips } from './video.js';
 
 // Slides are designed on a fixed canvas and scaled to fit, so pixel sizes in
 // stagehand.css mean the same thing on a laptop and on a projector.
@@ -108,7 +109,9 @@ const panel = make(
   </header>
   <div class="pv-arm" hidden>The presentation window is not connected yet. Click it once to turn on sound, then once more for full screen.</div>
   <section class="pv-left">
-    <div class="pv-label"><span>Now</span><span class="bed"></span></div>
+    <div class="pv-label"><span>Now</span><span class="bed"></span>
+      <span class="pv-clip" hidden><button type="button" class="pv-clip-play">Play clip</button><button type="button" class="pv-clip-restart">Restart</button><span class="pv-clip-time"></span><span class="pv-clip-bar"><progress max="1" value="0"></progress></span></span></div>
+    <div class="pv-clip-note" hidden></div>
     <div class="pv-box pv-cur"></div>
     <div class="pv-label"><span class="pv-nextlabel">Next</span></div>
     <div class="pv-box next pv-nextbox"><div class="sh-stage pv-nextstage"></div></div>
@@ -143,9 +146,12 @@ slides.forEach((el, k) => {
     [...node.children].forEach(c => {
       if (c.matches('aside, .photo, .reveal, .ring, .sh-num, img, video')) return;
       if (!c.textContent.trim()) return;
+      // A clip's card fades as a whole when the clip plays, so its lines rise
+      // in one by one instead, leaving the card's own opacity free.
       if (
-        c.children.length > 1 &&
-        [...c.children].every(x => x.tagName === 'DIV' || x.tagName === 'LI')
+        c.classList.contains('video-card') ||
+        (c.children.length > 1 &&
+          [...c.children].every(x => x.tagName === 'DIV' || x.tagName === 'LI'))
       ) {
         walk(c);
         return;
@@ -234,6 +240,17 @@ const send = m => {
   if (ch && !applying) ch.postMessage({ ...m, from: presenter ? 'presenter' : 'audience' });
 };
 
+// YouTube clips play only in the shared window, which tells the presenter
+// window how they are going. This posts straight to the channel, since a clip
+// can change while a message from the other window is being applied.
+const hasClips = slides.some(s => s.querySelector('.sh-video'));
+const clips = presenter
+  ? null
+  : Clips({
+      onState: c => ch && ch.postMessage({ type: 'clip', from: 'audience', i, ...c }),
+    });
+const clipBox = el => el && el.querySelector('.sh-video');
+
 const pvCur = $('.pv-cur', panel),
   pvNextBox = $('.pv-nextbox', panel),
   pvNextStage = $('.pv-nextstage', panel);
@@ -307,6 +324,7 @@ function render(arriving = true) {
       } else if (!v.paused) v.pause();
     }),
   );
+  if (clips && started) clips.show(titleOn ? null : el, step);
   if (presenter) renderPresenter();
   send({ type: 'nav', i, step });
   if (started && !presenter)
@@ -504,6 +522,71 @@ function paint(say) {
     }
   });
 }
+// The clip controls beside Now, shown while a clip slide is up. The shared
+// window's reports (the 'clip' message) fill in the time and the button.
+let clipShown = null;
+function showClipControls(box) {
+  const bar = $('.pv-clip', panel);
+  bar.hidden = !box;
+  if (box === clipShown) return;
+  clipShown = box;
+  $('.pv-clip-note', panel).hidden = true;
+  if (!box) return;
+  const start = Number(box.dataset.start) || 0;
+  const end = box.dataset.end ? Number(box.dataset.end) : null;
+  $('.pv-clip-time', panel).textContent = end ? fmtClip(end - start) : '';
+  $('progress', bar).value = 0;
+  $('.pv-clip-play', panel).textContent = 'Play clip';
+}
+const fmtClip = t => {
+  const s = Math.max(0, Math.round(t));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+};
+function clipReport(m) {
+  const box = clipBox(slides[m.i]);
+  if (!box) return;
+  box.dataset.state = m.state;
+  if (m.i !== i) return;
+  const len = m.end != null ? m.end - m.start : null;
+  const done = Math.max(0, m.t - m.start);
+  const playBtn = $('.pv-clip-play', panel);
+  playBtn.textContent =
+    m.state === 'playing'
+      ? 'Pause'
+      : m.state === 'paused'
+        ? 'Resume'
+        : m.state === 'ended'
+          ? 'Play again'
+          : 'Play clip';
+  $('.pv-clip-time', panel).textContent =
+    m.state === 'ended'
+      ? 'Finished'
+      : len
+        ? fmtClip(len - Math.min(done, len)) + ' left'
+        : fmtClip(done);
+  $('progress', panel).value = m.state === 'ended' ? 1 : len ? Math.min(1, done / len) : 0;
+  const note = $('.pv-clip-note', panel);
+  const msg =
+    m.state === 'error'
+      ? m.message
+      : m.muted
+        ? 'The clip is playing without sound. Click the presentation window once to turn it on.'
+        : '';
+  note.textContent = msg;
+  note.hidden = !msg;
+}
+function clipCommand(act) {
+  if (presenter) return send({ type: 'clipCmd', act });
+  if (!clips || titleOn) return;
+  // Before the clip's reveal, playing it is the same as moving on.
+  if (act === 'toggle' && step === 0 && clipBox(slides[i])) return next();
+  clips.command(act);
+}
+if (presenter) {
+  onPress($('.pv-clip-play', panel), () => clipCommand('toggle'));
+  onPress($('.pv-clip-restart', panel), () => clipCommand('restart'));
+}
+
 function renderPresenter() {
   if (titleOn) return presenterTitle();
   document.body.classList.remove('on-title');
@@ -525,7 +608,13 @@ function renderPresenter() {
   $('.bed', panel).textContent = bed ? '♪ ' + bed.split('/').pop() : '';
   const total = reveals(slides[i]).length;
   let label = 'Next';
-  if (step < total) {
+  const clipHere = clipBox(slides[i]);
+  showClipControls(clipHere);
+  if (clipHere && step === 0) {
+    preview(i, 1);
+    label = 'Next · the clip plays';
+    setGo('Play clip', $('.video-meta', slides[i])?.textContent.trim() || '');
+  } else if (step < total) {
     preview(i, step + 1);
     label = 'Next · reveal on this slide';
     setGo('Reveal', step + 1 + ' of ' + total + ' on this slide');
@@ -805,6 +894,7 @@ function begin(resume) {
     s.dataset.voice && Sound.load(s.dataset.voice);
     s.dataset.sound && Sound.load(s.dataset.sound);
   });
+  if (hasClips) clips.preload();
   render();
   poke();
   if (pvSeen && !resume) fullScreen();
@@ -819,6 +909,7 @@ if (!presenter) {
   });
   viewport.addEventListener('click', e => {
     if (!started) return;
+    if (clips.muted && clips.command('unmute')) return;
     const r = viewport.getBoundingClientRect();
     e.clientX - r.left < r.width * 0.25 ? prev() : next();
   });
@@ -886,6 +977,7 @@ addEventListener(
         ? send({ type: 'soundCmd', toggle: true })
         : (Sound.setMuted(!Sound.muted), sendSound());
     } else if ((k === 'p' || k === 'P') && !presenter) openPresenter();
+    else if (k === 'k' || k === 'K') clipCommand('toggle');
     poke();
   },
   true,
@@ -903,6 +995,7 @@ addEventListener(
 //   titleNext  leave the title card       title     the title card is on or off
 //   restart    back to the title card     sound     sound started, muted, volume
 //   fsCmd      toggle full screen         fs        full screen is on or off
+//   clipCmd    pause, play or restart     clip      a YouTube clip's state and time
 //   soundCmd   mute toggle or volume      fsNeedsClick  the browser wants a click first
 //
 // nav and title go both ways, since either window can move the deck.
@@ -950,6 +1043,13 @@ if (ch)
           break;
         case 'fsCmd':
           if (!presenter) fullScreen();
+          break;
+        case 'clipCmd':
+          applying = false;
+          if (!presenter) clipCommand(m.act);
+          break;
+        case 'clip':
+          if (presenter) clipReport(m);
           break;
         case 'fs':
           if (presenter) $('.pv-fs', panel).textContent = m.on ? 'Exit full screen' : 'Full screen';

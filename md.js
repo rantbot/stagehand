@@ -215,7 +215,8 @@ function picturesSettled(root) {
 }
 
 function brokenPictures(root) {
-  return [...root.querySelectorAll('.deck[data-i] img')]
+  // A clip's poster is YouTube's own still, so a miss there is not the deck's.
+  return [...root.querySelectorAll('.deck[data-i] img:not(.sh-poster)')]
     .filter(img => img.complete && !img.naturalWidth)
     .map(img => ({ i: Number(img.closest('[data-i]').dataset.i), src: img.getAttribute('src') }));
 }

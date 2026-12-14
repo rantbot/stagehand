@@ -137,6 +137,60 @@ body { background: var(--sh-ink); color: var(--sh-text); font-family: var(--sh-u
 .card ol.points, .card .rows { gap: 12px; }
 .deck .code + *, .deck .table + * { margin-top: 8px; }
 .deck a { color: inherit; text-decoration-color: var(--sh-accent); text-underline-offset: 0.18em; }
+/* A question on its own, set to its length under a short accent rule. */
+.deck > section.ask h1 { max-width: 1560px; }
+.deck > section.ask h1::before { content: ""; display: block; width: 96px; border-top: 2px solid var(--sh-accent); margin-bottom: 64px; }
+.deck > section.ask.short h1 { font-size: 150px; }
+.deck > section.ask.mid h1 { font-size: 112px; line-height: 1.08; }
+.deck > section.ask.long h1 { font-size: 84px; line-height: 1.12; }
+
+/* A short list alone under its heading, set larger. */
+.roomy .points { gap: 40px; margin-top: 16px; max-width: 1500px; }
+.roomy .points li p { font-size: 48px; line-height: 1.22; color: var(--sh-text); }
+.roomy .points li::before { padding-top: 20px; }
+.roomy .points.dots li { grid-template-columns: 64px 1fr; }
+.roomy .points.dots li::before { width: 36px; margin-top: 30px; }
+
+/* A statement, larger the fewer words it has. */
+.statement.short p { font-size: 104px !important; line-height: 1.1; }
+.statement.mid p { font-size: 76px !important; line-height: 1.16; }
+.statement.long p { font-size: 58px !important; line-height: 1.22; }
+
+/* A YouTube clip. Its poster and card show until the clip plays, then the clip
+   fills the slide, and they come back when it ends. stagehand.js sets
+   data-state on .sh-video: cued, playing, paused or ended. */
+.deck > section.video-slide {
+  padding: 0; justify-content: flex-end; background: #0A0A0B;
+  --sh-text: #F6F2EA; --sh-soft: rgba(246, 242, 234, 0.84); --sh-muted: rgba(246, 242, 234, 0.62);
+  --sh-line: rgba(246, 242, 234, 0.2);
+  --clip-accent: color-mix(in srgb, var(--sh-accent) 62%, #FFF6E8);
+}
+.sh-video { position: absolute !important; inset: 0; overflow: hidden; background: #000; }
+.sh-video.reveal, .sh-video.reveal.on { opacity: 1; }
+.sh-poster { width: 100%; height: 100%; object-fit: cover; transform: scale(1.05); filter: saturate(0.8) brightness(0.72); transition: filter 1.2s ease, transform 1.2s ease; }
+.active .sh-poster { animation: sh-drift 26s cubic-bezier(.25,.6,.3,1) both; }
+.sh-video::after { content: ""; position: absolute; inset: 0; pointer-events: none; transition: opacity 0.8s ease;
+  background:
+    linear-gradient(0deg, rgba(6, 6, 7, 0.94) 0%, rgba(6, 6, 7, 0.72) 30%, rgba(6, 6, 7, 0.18) 64%, rgba(6, 6, 7, 0.05) 100%),
+    linear-gradient(90deg, rgba(6, 6, 7, 0.55) 0%, transparent 60%); }
+.sh-player { position: absolute; inset: 0; opacity: 0; transition: opacity 0.9s ease; pointer-events: none; }
+.sh-player iframe { width: 100%; height: 100%; border: 0; display: block; }
+.video-card { position: relative; z-index: 1; padding: 0 128px 112px; max-width: 1500px; gap: 26px; transition: opacity 0.7s ease, transform 0.9s cubic-bezier(.2,.7,.2,1); }
+.video-card .eyebrow { color: var(--clip-accent) !important; }
+.video-card h2 { font-size: 104px; line-height: 1.02; color: var(--sh-text); max-width: 1400px; }
+.video-card p:not(.eyebrow):not(.video-meta) { font-size: 38px; color: var(--sh-soft); max-width: 1100px; }
+.video-meta { display: flex; align-items: center; gap: 24px; margin-top: 18px !important; font-family: var(--sh-ui) !important; font-size: 22px !important; letter-spacing: 0.22em; text-transform: uppercase; color: var(--sh-muted) !important; }
+.video-meta .play { width: 64px; height: 64px; flex: none; border-radius: 50%; border: 2px solid var(--clip-accent); display: grid; place-items: center; }
+.video-meta .play::before { content: ""; margin-left: 6px; border-style: solid; border-width: 11px 0 11px 18px; border-color: transparent transparent transparent var(--clip-accent); }
+.sh-video[data-state="playing"] .sh-player, .sh-video[data-state="paused"] .sh-player { opacity: 1; }
+.sh-video[data-state="playing"]::after, .sh-video[data-state="paused"]::after { opacity: 0; }
+.video-slide:has(.sh-video[data-state="playing"]) .video-card,
+.video-slide:has(.sh-video[data-state="paused"]) .video-card { opacity: 0; transform: translateY(24px); }
+.sh-video[data-state="ended"] .sh-poster { filter: saturate(0.6) brightness(0.5); }
+/* The presenter's copy has no player, so it dims the poster to say the clip is running. */
+.presenter .sh-video[data-state="playing"] .sh-poster, .presenter .sh-video[data-state="paused"] .sh-poster { filter: none; }
+.presenter .video-slide:has(.sh-video[data-state="playing"]) .video-card, .presenter .video-slide:has(.sh-video[data-state="paused"]) .video-card { opacity: 0.0; }
+
 /* Slides with more words than fit get smaller type, set for you. */
 .dense { gap: 22px; }
 .dense p, .dense li, .dense .rows > :nth-child(even) { font-size: 28px; }
@@ -235,6 +289,17 @@ body.presenter .sh-pv { display: grid; position: fixed; inset: 0; grid-template-
 .pv-left { grid-row: 3; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; padding-top: 22px; overflow: hidden; }
 .pv-label { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: #7D7466; display: flex; justify-content: space-between; gap: 12px; }
 .pv-label .bed { letter-spacing: 0.06em; text-transform: none; color: #6B6457; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-label { align-items: center; }
+.pv-clip { display: flex; align-items: center; gap: 10px; margin-left: auto; letter-spacing: 0.06em; text-transform: none; }
+.pv-clip button { font: inherit; font-size: 13px; letter-spacing: 0.02em; color: #1a1408; background: var(--pv-accent-strong); border: 0; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.pv-clip button.pv-clip-restart { color: #B9B09F; background: transparent; border: 1px solid #3A352D; }
+.pv-clip button:hover { filter: brightness(1.08); }
+.pv-clip-time { font-size: 13px; color: var(--pv-soft); font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
+.pv-clip-bar progress { width: 110px; height: 4px; vertical-align: middle; appearance: none; border: 0; border-radius: 2px; background: #2E2A24; overflow: hidden; }
+.pv-clip-bar progress::-webkit-progress-bar { background: #2E2A24; }
+.pv-clip-bar progress::-webkit-progress-value { background: var(--pv-accent-strong); }
+.pv-clip-bar progress::-moz-progress-bar { background: var(--pv-accent-strong); }
+.pv-clip-note { font-size: 14px; color: #1a1408; background: var(--pv-accent-strong); border-radius: 8px; padding: 10px 14px; }
 .pv-box { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--sh-bg); border-radius: 8px; box-shadow: 0 0 0 1px #2A2620; flex-shrink: 0; margin-bottom: 14px; }
 .pv-box.next { opacity: 0.72; }
 .pv-box > .sh-stage { position: absolute; left: 50%; top: 50%; }
