@@ -111,7 +111,8 @@
   .filebar button { font-size: 13px; color: var(--soft); background: transparent; border: 1px solid var(--edge); border-radius: 999px; padding: 6px 12px; }
   .filebar button:hover { color: var(--text); border-color: var(--accent); }
   .filenote { margin-right: auto; font-size: 13px; color: var(--accent-strong); }
-  textarea { display: block; width: 100%; min-height: 168px; background: #0E0D0B; color: var(--text); border: 1px solid var(--edge); border-radius: 10px; padding: 12px; font: 13px/1.5 var(--mono); resize: vertical; }
+  .filebar button#remove.armed { color: #1a1408; background: #E0775A; border-color: #E0775A; }
+  textarea { display: block; width: 100%; min-height: 360px; background: #0E0D0B; color: var(--text); border: 1px solid var(--edge); border-radius: 10px; padding: 12px; font: 13px/1.5 var(--mono); resize: vertical; }
   textarea:focus { outline: none; border-color: var(--accent); }
   .alt { font-size: 14px; color: var(--muted); margin: 12px 0 0; }
   .alt button { font-size: 14px; padding: 0; border: 0; color: var(--accent-strong); text-decoration: underline; text-underline-offset: 3px; }
@@ -318,16 +319,15 @@
               <span id="dropNote">or click to choose one</span>
               <input type="file" id="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
             </label>
-            <div class="filebar" id="fileBar" hidden>
-              <span class="filenote" id="fileNote" role="status" hidden></span>
-              <button type="button" id="reload" hidden>Reload</button>
-              <button type="button" id="choose">Choose an updated file</button>
-            </div>
           </div>
           <div id="panePaste" role="tabpanel" aria-labelledby="tabPaste" hidden>
             <textarea id="text" spellcheck="false" aria-label="Your Markdown" placeholder="# My talk&#10;&#10;---&#10;&#10;## First slide&#10;&#10;A line or two.&#10;&#10;Notes: What you say."></textarea>
           </div>
-          <p class="alt">No file handy? <button type="button" id="example">Try our example</button> or <a href="example.md" download>download it</a> to start from.</p>
+          <div class="filebar" id="fileBar" hidden>
+            <span class="filenote" id="fileNote" role="status" hidden></span>
+            <button type="button" id="remove" title="Takes this deck out of Stagehand in this browser. Your file stays where it is.">Remove from Stagehand</button>
+          </div>
+          <p class="alt" id="startHelp">No file handy? <button type="button" id="example">Try our example</button> or <a href="example.md" download>download it</a> to start from.</p>
         </div>
 
         <div class="panel">
@@ -386,6 +386,7 @@
               <input id="noteText" type="text" autocomplete="off" placeholder="What should change? Like: turn these into three big stats">
               <button type="submit" class="small primary">Add note</button>
               <button type="button" class="small" id="cancelNote">Cancel</button>
+              <button type="button" class="small" id="editSlide" title="Open this slide's Markdown to change its words or notes yourself">Edit it yourself</button>
             </div>
           </form>
           <ol class="note-list" id="noteList"></ol>

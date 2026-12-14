@@ -457,9 +457,12 @@ function slideHTML(src, notes, index, time = null) {
     // A heading on its own opens a section.
     classes.push('divider');
     // A question on its own is set to fit its length, under a short rule.
-    if (/\?\s*\**\s*$/.test(head.text) && !/^\s*\d{1,2}[.):]?\s/.test(head.text)) {
+    // Any longer heading on its own is set to fit its length too.
+    if (!/^\s*\d{1,2}[.):]?\s/.test(head.text)) {
       const n = wordsIn(head.text);
-      classes.push('ask', n <= 6 ? 'short' : n <= 12 ? 'mid' : 'long');
+      const size = n <= 6 ? 'short' : n <= 12 ? 'mid' : 'long';
+      if (/\?\s*\**\s*$/.test(head.text)) classes.push('ask', size);
+      else if (size !== 'short') classes.push(size);
     }
     const num = head.text.match(/^\s*(\d{1,2})[.):]?\s+(.+)$/);
     const n = num ? num[1].padStart(2, '0') : '';

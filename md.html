@@ -40,6 +40,10 @@
   body.grid:not(.cover):not(.print) .sh-thumb { cursor: pointer; transition: box-shadow 0.15s; }
   body.grid:not(.cover):not(.print) .sh-thumb:hover { box-shadow: 0 0 0 2px rgba(226, 184, 102, 0.6); }
   body.grid .sh-thumb.picked { box-shadow: 0 0 0 3px #E2B866; }
+  body.grid .sh-thumbnum { position: absolute; left: 8px; top: 8px; z-index: 5; min-width: 22px; text-align: center; font: 600 11px/1 Inter, system-ui, sans-serif; color: #F1EADD; background: rgba(20, 18, 15, 0.78); border-radius: 4px; padding: 4px 6px; }
+  body.grid .sh-thumb.flagged { box-shadow: 0 0 0 3px #E0775A; }
+  body.grid .sh-thumb.flash { animation: sh-flash 1.6s ease; }
+  @keyframes sh-flash { 0%, 60% { box-shadow: 0 0 0 4px #E0775A, 0 0 0 12px rgba(224, 119, 90, 0.25); } 100% { box-shadow: 0 0 0 3px #E0775A; } }
   body.grid .sh-thumb.noted::after { content: "Note"; position: absolute; top: 8px; right: 8px; z-index: 5; font: 600 11px/1 Inter, system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #1A1408; background: #E2B866; border-radius: 4px; padding: 4px 6px; }
   .sh-missing { font: 16px/1.5 Inter, system-ui, sans-serif; color: #EDE6D8; max-width: 560px; margin: 20vh auto; padding: 0 16px; }
 </style>

@@ -111,6 +111,29 @@ repository and is not part of this experiment.
   FileSystemFileHandle (from the picker or the drop), rereads it when it
   changes, and offers Reconnect after a reload from the handle kept in
   IndexedDB.
+- **The start page as an editor, December 2026.** Ran wanted to fix slide
+  words and notes by hand, take a deck out of Stagehand, and find the slide a
+  check names. The second tab reads Edit the Markdown once a deck is in, and
+  in Chrome edits save back to the file 700ms after typing stops (write
+  permission is asked on the first key press, which counts as a click). The
+  watcher skips a read while edits wait to save. Reload and Reconnect buttons
+  were dropped: saving updates the deck, and after a page reload one click on
+  the drop zone reconnects. Remove from Stagehand asks twice, then clears every
+  `stagehand:md:` and `stagehand:md-` key, the notes and the file handle. The
+  preview numbers each slide as the checks count them (`data-n`), outlines
+  slides with problems, and a problem's link scrolls to its slide. A slide's
+  note form has Edit it yourself, which selects its first line.
+- **Clip times from the presenter window, December 2026.** Starts and Ends
+  under Now take a typed time, a one second nudge, or Use now from the last
+  reported playhead. They're kept per slide under `KEY:clip:k` like script
+  edits, applied to `.sh-video` in both windows (a `clipTimes` message), and
+  the card's time line follows. An end before the start is refused. Copy edits
+  writes each changed clip as the full YouTube line for the Markdown. The
+  script header was redone at the same time so the title wraps to two lines
+  instead of being cut off, with an Edited tag and one-line buttons.
+- **Black around a playing clip, December 2026.** A window that isn't 16 by 9
+  showed bars in the theme's color around a clip, light on Paper. The
+  viewport goes black (`.clip-on`) while a clip plays or is paused.
 - **A small presenter window keeps the script beside the slides, December
   2026.** It used to stack under 960px, which put the notes below the fold.
   Under 1100px it tightens, under 560px tall it drops the next slide, and only

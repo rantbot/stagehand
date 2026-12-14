@@ -52,6 +52,8 @@ body { background: var(--sh-ink); color: var(--sh-text); font-family: var(--sh-u
 /* 2. Stage ---------------------------------------------------------------- */
 .sh-viewport { position: fixed; inset: 0; overflow: hidden; background: var(--sh-ink); }
 .sh-viewport.hide-cursor { cursor: none; }
+.sh-viewport { transition: background-color 0.9s ease; }
+.sh-viewport.clip-on { background: #000; }
 .sh-stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: center center; background: var(--sh-bg); overflow: hidden; }
 .deck > section {
   position: absolute; inset: 0; width: 1920px; height: 1080px; padding: 128px; overflow: hidden;
@@ -145,6 +147,8 @@ body { background: var(--sh-ink); color: var(--sh-text); font-family: var(--sh-u
 .deck > section.ask.short h1 { font-size: 150px; }
 .deck > section.ask.mid h1 { font-size: 112px; line-height: 1.08; }
 .deck > section.ask.long h1 { font-size: 84px; line-height: 1.12; }
+.deck > section.divider.mid h1 { font-size: 112px; line-height: 1.08; max-width: 1560px; }
+.deck > section.divider.long h1 { font-size: 84px; line-height: 1.12; max-width: 1560px; }
 
 /* A short list alone under its heading, set larger. */
 .roomy .points { gap: 40px; margin-top: 16px; max-width: 1500px; }
@@ -320,20 +324,33 @@ body.presenter .sh-pv { display: grid; position: fixed; inset: 0; grid-template-
 .pv-co-track progress::-moz-progress-bar { background: var(--pv-accent-strong); }
 .pv-clipover.ending .pv-co-left { color: var(--pv-accent-strong); }
 .pv-clipover.paused .pv-co-left { opacity: 0.55; }
+.pv-cliptimes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; font-size: 12px; color: #A89F8F; margin: -2px 0 2px; }
+.pv-cliptimes label { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; }
+.pv-cliptimes label:first-child { margin-left: 0; }
+.pv-cliptimes input { width: 64px; font: 13px var(--sh-ui); font-variant-numeric: tabular-nums; color: var(--pv-text); background: #151311; border: 1px solid #2E2A24; border-radius: 6px; padding: 4px 6px; }
+.pv-cliptimes input:focus { outline: none; border-color: var(--pv-accent); }
+.pv-cliptimes button { font: inherit; font-size: 12px; color: #B9B09F; background: transparent; border: 1px solid #2E2A24; border-radius: 6px; padding: 3px 7px; cursor: pointer; }
+.pv-cliptimes button:hover { color: var(--pv-text); border-color: var(--pv-accent); }
+.pv-cliptimes .pv-ct-reset { margin-left: auto; }
+.pv-cliptimes.nope input { animation: pv-nope 0.5s ease; }
+@keyframes pv-nope { 25%, 75% { border-color: #E0775A; transform: translateX(-3px); } 50% { transform: translateX(3px); } }
 .pv-clip-note { font-size: 14px; color: #1a1408; background: var(--pv-accent-strong); border-radius: 8px; padding: 10px 14px; }
 .pv-box { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--sh-bg); border-radius: 8px; box-shadow: 0 0 0 1px #2A2620; flex-shrink: 0; margin-bottom: 14px; }
 .pv-box.next { opacity: 0.72; }
 .pv-box > .sh-stage { position: absolute; left: 50%; top: 50%; }
 .pv-right { grid-row: 3; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding-top: 22px; }
-.pv-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 14px; }
-.pv-where { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
-.pv-where .n { font-size: 13px; color: var(--pv-accent); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; }
-.pv-where .t { font-family: var(--sh-display); font-size: 26px; color: #E6DECF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pv-edit { display: flex; gap: 6px; align-items: center; }
-.pv-edit button { font: inherit; font-size: 12px; color: #9C9384; background: transparent; border: 1px solid #2E2A24; border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.pv-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 16px; padding-bottom: 14px; }
+.pv-where { display: flex; align-items: baseline; gap: 14px; min-width: 0; flex: 1 1 auto; }
+.pv-where .n { flex: none; font-size: 13px; color: var(--pv-accent); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; }
+/* The title wraps to a second line before it is ever cut short. */
+.pv-where .t { font-family: var(--sh-display); font-size: 26px; line-height: 1.2; color: #E6DECF; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: balance; }
+.pv-edit { flex: none; display: flex; gap: 6px; align-items: center; padding-top: 4px; }
+.pv-edit button { font: inherit; font-size: 12px; white-space: nowrap; color: #9C9384; background: transparent; border: 1px solid #2E2A24; border-radius: 999px; padding: 5px 12px; cursor: pointer; }
 .pv-edit button:hover { color: var(--pv-text); border-color: var(--pv-accent); }
 .pv-edit .on { color: #1a1408 !important; background: var(--pv-accent); border-color: var(--pv-accent); }
-.pv-edit span { font-size: 12px; color: #6B6457; margin-right: 6px; }
+/* "Edited" or "Saved" as a small tag, not a sentence squeezed beside the buttons. */
+.pv-edit .note { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; color: var(--pv-accent); border: 1px solid rgba(201, 161, 90, 0.35); border-radius: 4px; padding: 3px 6px; margin-right: 4px; }
+.pv-edit .note:empty { display: none; }
 body.on-title .pv-edit { visibility: hidden; }
 .pv-notes { position: relative; min-width: 0; min-height: 0; flex: 1; overflow: auto; padding-right: 4px; scroll-behavior: smooth; }
 .pv-say { font-size: clamp(20px, 1.75vw, 30px); line-height: 1.55; white-space: pre-line; max-width: 34em; color: #F1EADD; }

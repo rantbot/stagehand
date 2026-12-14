@@ -46,7 +46,7 @@ if (source.text == null) {
   if (view === 'present') {
     await import('./stagehand.js');
   } else {
-    const wrap = layOutThumbnails(deck, view);
+    const wrap = layOutThumbnails(deck, view, meta);
     if (view === 'print') {
       await printEverySlide(wrap, meta);
     } else {
@@ -107,7 +107,7 @@ function shrinkCrowdedSlides(deck) {
 // Takes every slide out of the running deck and puts each in its own frame.
 // Slides keep a data-i with their place in the deck, counted from 0, so
 // problems found here can be traced back to them.
-function layOutThumbnails(deck, view) {
+function layOutThumbnails(deck, view, meta) {
   document.body.classList.add('grid', view);
   const frames = [];
 
@@ -129,9 +129,19 @@ function layOutThumbnails(deck, view) {
   const shown = view === 'cover' ? [frames[which]] : frames;
 
   const wrap = element('div', 'sh-gridwrap');
+  // Each slide is numbered the way the start page's checks count them, in file
+  // order, with a title card counted only when the file's first slide is one.
+  const first = meta.firstIsCard ? 1 : 0;
   for (const frame of shown) {
     const thumb = element('div', 'sh-thumb');
     thumb.appendChild(frame);
+    if (view === 'grid') {
+      const i = frame.dataset.i;
+      const label = element('span', 'sh-thumbnum');
+      label.textContent = i == null ? (first ? '1' : 'Title') : String(Number(i) + 1 + first);
+      thumb.dataset.n = label.textContent;
+      thumb.appendChild(label);
+    }
     wrap.appendChild(thumb);
   }
   deck.remove();

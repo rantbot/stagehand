@@ -92,16 +92,20 @@ function useMarkdown(text, name) {
 
   const hasSlides = markdown.trim().length > 0;
   for (const id of ['present', 'pdf', 'save']) $(id).disabled = !hasSlides;
-  if (!hasSlides) return showEmptyPreview();
+  if (!hasSlides) {
+    $('tabPaste').textContent = 'Paste it in';
+    $('fileBar').hidden = true;
+    $('startHelp').hidden = false;
+    return showEmptyPreview();
+  }
 
   const { meta } = markdownToDeck(markdown);
   dropZone.classList.add('has');
   $('dropTitle').textContent = name || meta.title;
-  $('dropNote').textContent = fileHandle
-    ? 'Save the file and this updates on its own'
-    : 'Click or drop a newer copy to update it';
-  $('fileBar').hidden = !name || name === 'example.md';
-  $('reload').hidden = !fileHandle;
+  $('dropNote').textContent = dropNote(name);
+  $('fileBar').hidden = false;
+  $('startHelp').hidden = true;
+  $('tabPaste').textContent = 'Edit the Markdown';
   $('previewTitle').textContent = meta.title;
   $('previewCount').textContent = `${meta.slides} ${meta.slides === 1 ? 'slide' : 'slides'}`;
 
@@ -110,6 +114,15 @@ function useMarkdown(text, name) {
   fileChecks = checkMarkdown(markdown);
   drawChecks();
   schedulePreview();
+}
+
+// What the drop zone says under the file's name.
+function dropNote(name) {
+  if (!name) return 'Pasted in. Drop a file here, or click to choose one.';
+  if (name === 'example.md') return 'Drop your own file, or click to choose one';
+  if (fileHandle) return 'Saving the file updates the deck. Click to choose another.';
+  if (reconnectHandle) return 'Click to reconnect, so saving the file updates the deck';
+  return 'Drop a newer copy, or click to choose one';
 }
 
 function showTab(paste) {
@@ -143,13 +156,25 @@ async function readFile(file, handle = null) {
   showTab(false);
   rememberHandle(handle);
   // Always say it worked, since the same file read again changes nothing you can see.
-  flashFileNote(
-    markdown === before ? `Read ${file.name} again, no changes` : `Loaded ${file.name}`,
-  );
+  flashFileNote(markdown === before ? `No changes in ${file.name}` : `Loaded ${file.name}`);
   track('made-a-deck-from-markdown');
 }
 
 async function chooseFile() {
+  // After a page reload, the first click asks to read the same file again.
+  if (reconnectHandle) {
+    const handle = reconnectHandle;
+    reconnectHandle = null;
+    try {
+      if ((await handle.requestPermission({ mode: 'read' })) === 'granted') {
+        await readFile(await handle.getFile(), handle);
+        return;
+      }
+    } catch {
+      // Moved or deleted. Fall through to choosing it.
+    }
+    $('dropNote').textContent = dropNote(`${fileName}.md`);
+  }
   if (!canWatch) {
     fileInput.click();
     return;
@@ -166,20 +191,51 @@ async function chooseFile() {
   }
 }
 
+let writeAsked = null;
+function askToWrite() {
+  if (!writeAsked)
+    writeAsked = fileHandle
+      .requestPermission({ mode: 'readwrite' })
+      .then(state => (canWrite = state === 'granted'))
+      .catch(() => false)
+      .finally(() => (writeAsked = null));
+  return writeAsked;
+}
+
+async function saveToFile() {
+  const handle = fileHandle;
+  if (!handle) return;
+  if (!canWrite && !(await askToWrite())) {
+    flashFileNote(`Not saved to ${handle.name}. Your changes are still here.`);
+    return;
+  }
+  try {
+    const writable = await handle.createWritable();
+    await writable.write(markdown);
+    await writable.close();
+    // Remember the new version, so the watcher doesn't read our own save back in.
+    fileStamp = (await handle.getFile()).lastModified;
+    flashFileNote(`Saved to ${handle.name}`);
+  } catch {
+    flashFileNote(`Couldn't save to ${handle.name}. Your changes are still here.`);
+  }
+}
+
 // Reads the watched file again if it changed since last time, or always when forced.
 async function checkFile(force = false) {
   if (!fileHandle) return;
   try {
     const file = await fileHandle.getFile();
     if (!force && file.lastModified === fileStamp) return;
+    // Never read the file over edits that are still waiting to be saved.
+    if (saveTimer && document.activeElement === textArea) return;
     fileStamp = file.lastModified;
     useMarkdown(await file.text(), file.name);
-    flashFileNote('Updated from your file');
+    flashFileNote(`Updated from ${file.name}`);
   } catch {
     // Moved, deleted or no longer allowed. Fall back to choosing it again.
     fileHandle = null;
-    $('reload').hidden = true;
-    $('dropNote').textContent = 'Click or drop a newer copy to update it';
+    $('dropNote').textContent = dropNote(`${fileName}.md`);
   }
 }
 setInterval(() => document.visibilityState === 'visible' && checkFile(), FILE_CHECK_MS);
@@ -210,11 +266,80 @@ fileInput.addEventListener('change', () => {
   // Cleared so that choosing a file with the same name again still counts.
   fileInput.value = '';
 });
-$('reload').addEventListener('click', () => checkFile(true));
-$('choose').addEventListener('click', chooseFile);
 
-// The handle is kept in this browser, so after a reload Reconnect can ask for
-// the same file again with one click instead of a trip through the folders.
+// Remove takes the deck out of this browser: the Markdown the start page
+// keeps, every copy saved for the presentation window, script edits and notes
+// for Claude made on it, and the link to the file. The file itself stays.
+// The first click asks, so a stray click never loses anything.
+let removeArmed = null;
+$('remove').addEventListener('click', () => {
+  const button = $('remove');
+  if (!removeArmed) {
+    button.textContent = 'Click again to remove it';
+    button.classList.add('armed');
+    removeArmed = setTimeout(() => {
+      removeArmed = null;
+      button.textContent = 'Remove from Stagehand';
+      button.classList.remove('armed');
+    }, 4000);
+    return;
+  }
+  clearTimeout(removeArmed);
+  removeArmed = null;
+  button.textContent = 'Remove from Stagehand';
+  button.classList.remove('armed');
+  removeDeck();
+});
+
+function removeDeck() {
+  const name = `${fileName}.md`;
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (
+        key === LAST_DECK_KEY ||
+        key === NOTES_KEY ||
+        key.startsWith('stagehand:md:') ||
+        key.startsWith('stagehand:md-')
+      )
+        localStorage.removeItem(key);
+    }
+  } catch {
+    // Storage is off, so nothing was kept.
+  }
+  fileHandle = null;
+  reconnectHandle = null;
+  canWrite = false;
+  clearTimeout(saveTimer);
+  rememberHandle(null);
+  notes = [];
+  $('noteList').innerHTML = '';
+  markdown = '';
+  fileName = 'deck';
+  textArea.value = '';
+  fileChecks = { issues: [], lines: [], firstIsCard: false };
+  dropZone.classList.remove('has');
+  $('dropTitle').textContent = 'Drop a .md file here';
+  $('dropNote').textContent = 'or click to choose one';
+  $('fileBar').hidden = true;
+  $('startHelp').hidden = false;
+  for (const id of ['present', 'pdf', 'save']) $(id).disabled = true;
+  showEmptyPreview();
+  showTab(false);
+  flashRemoved(name);
+}
+
+// Says what was removed where the deck was, since the file bar is gone.
+function flashRemoved(name) {
+  const note = $('dropNote');
+  note.textContent = `Removed ${name}. The file itself wasn't changed.`;
+  setTimeout(() => {
+    if (!markdown) note.textContent = 'or click to choose one';
+  }, 4000);
+}
+
+// The handle is kept in this browser, so after a page reload one click on the
+// drop zone reads the same file again, instead of a trip through the folders.
+let reconnectHandle = null;
 const HANDLE_DB = 'stagehand-files';
 function handleStore(mode, work) {
   return new Promise((resolve, reject) => {
@@ -245,22 +370,8 @@ async function offerReconnect() {
   if (!canWatch || fileHandle) return;
   const handle = await handleStore('readonly', store => store.get('last')).catch(() => null);
   if (!handle || `${fileName}.md` !== handle.name) return;
-  const button = $('reload');
-  button.textContent = 'Reconnect';
-  button.title = `Read ${handle.name} again, and keep it in sync`;
-  button.hidden = false;
-  button.addEventListener(
-    'click',
-    async event => {
-      event.stopImmediatePropagation();
-      button.textContent = 'Reload';
-      button.title = '';
-      if ((await handle.requestPermission({ mode: 'read' })) === 'granted') {
-        await readFile(await handle.getFile(), handle);
-      } else button.hidden = true;
-    },
-    { once: true, capture: true },
-  );
+  reconnectHandle = handle;
+  $('dropNote').textContent = dropNote(handle.name);
 }
 
 // A file dropped anywhere on the page counts, not only on the drop zone.
@@ -289,9 +400,24 @@ addEventListener('drop', event => {
 });
 
 let hasPasted = false;
+// Editing the Markdown here updates the preview as you type. When the deck came
+// from a file Chrome can write to, the changes are saved back to that file a
+// moment after you stop typing. Otherwise they stay in this browser.
+let canWrite = false;
+let saveTimer;
+const SAVE_DELAY_MS = 700;
 textArea.addEventListener('input', () => {
-  fileHandle = null;
-  useMarkdown(textArea.value);
+  const name = fileName !== 'deck' ? `${fileName}.md` : undefined;
+  useMarkdown(textArea.value, name);
+  if (fileHandle) {
+    // Asked while the key press still counts as a click, which the browser needs.
+    if (!canWrite) askToWrite();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveToFile, SAVE_DELAY_MS);
+  } else if (name && !textArea.dataset.warned) {
+    textArea.dataset.warned = '1';
+    flashFileNote(`Changes stay in this browser, not in ${name}`);
+  }
   if (!hasPasted && textArea.value.trim()) {
     hasPasted = true;
     track('pasted-markdown');
@@ -415,7 +541,7 @@ function drawChecks() {
   const items = problems.map(
     p => `
       <li class="${p.level}">
-        <button type="button" data-line="${p.line || 1}">
+        <button type="button" data-line="${p.line || 1}"${p.slide ? ` data-slide="${p.slide}"` : ''} title="${p.slide ? 'Show this slide' : 'Show this line'}">
           <b>${p.slide ? `Slide ${p.slide}, line ${p.line}` : 'Settings at the top'}</b>
           <span>${escapeHtml(p.message)}</span>
         </button>
@@ -423,12 +549,52 @@ function drawChecks() {
   );
   box.innerHTML = `<div class="sum"><span class="dot"></span>${summary}</div>${items.length ? `<ul>${items.join('')}</ul>` : ''}`;
   box.hidden = false;
+  flagSlides(problems.map(p => p.slide).filter(Boolean));
 }
 
-// Clicking a problem opens the paste tab with that line selected, ready to fix.
+// The preview's slide frames, each with the number the checks use (data-n).
+function previewThumb(n) {
+  try {
+    return previewFrame.contentDocument?.querySelector(`.sh-thumb[data-n="${n}"]`) || null;
+  } catch {
+    return null;
+  }
+}
+
+// Slides with a problem get a colored edge in the preview.
+function flagSlides(numbers) {
+  try {
+    const doc = previewFrame.contentDocument;
+    if (!doc) return;
+    doc.querySelectorAll('.sh-thumb.flagged').forEach(t => t.classList.remove('flagged'));
+    numbers.forEach(n => previewThumb(n)?.classList.add('flagged'));
+  } catch {
+    // The preview is still loading, and flags again when it reports.
+  }
+}
+
+// Scrolls the page to a slide in the preview and makes it flash.
+function showSlide(n) {
+  const thumb = previewThumb(n);
+  if (!thumb) return;
+  const frame = previewFrame.getBoundingClientRect();
+  const box = thumb.getBoundingClientRect();
+  window.scrollTo({
+    top: window.scrollY + frame.top + box.top - innerHeight / 3,
+    behavior: 'smooth',
+  });
+  thumb.classList.remove('flash');
+  void thumb.offsetWidth;
+  thumb.classList.add('flash');
+}
+
+// Clicking a problem shows its slide in the preview. A pasted deck also opens
+// the paste tab with that line selected, since that's where it gets fixed.
 $('checks').addEventListener('click', event => {
   const button = event.target.closest('[data-line]');
-  if (button) jumpToLine(Number(button.dataset.line));
+  if (!button) return;
+  if (button.dataset.slide) showSlide(button.dataset.slide);
+  jumpToLine(Number(button.dataset.line));
 });
 
 function jumpToLine(lineNumber) {
@@ -476,6 +642,11 @@ $('noteForm').addEventListener('submit', event => {
   track('left-a-note-for-claude', { once: true });
 });
 $('cancelNote').addEventListener('click', () => ($('noteForm').hidden = true));
+// Or skip Claude and change the slide yourself.
+$('editSlide').addEventListener('click', () => {
+  $('noteForm').hidden = true;
+  if (noteTarget) jumpToLine(noteTarget.line);
+});
 $('clearNotes').addEventListener('click', () => setNotes([]));
 $('noteList').addEventListener('click', event => {
   const button = event.target.closest('[data-remove]');

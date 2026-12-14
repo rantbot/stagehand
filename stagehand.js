@@ -38,6 +38,7 @@
 import { Sound } from './sound.js';
 import { track } from './experiments-web.js';
 import { Clips, DEFAULT_LEAD_S, leadOf } from './video.js';
+import { seconds, clock } from './markdown.js';
 
 // Slides are designed on a fixed canvas and scaled to fit, so pixel sizes in
 // stagehand.css mean the same thing on a laptop and on a projector.
@@ -112,13 +113,20 @@ const panel = make(
     <div class="pv-label"><span>Now</span><span class="bed"></span>
       <span class="pv-clip" hidden><button type="button" class="pv-clip-play">Play clip</button><button type="button" class="pv-clip-restart">Restart</button><span class="pv-clip-time"></span><span class="pv-clip-bar"><progress max="1" value="0"></progress></span></span></div>
     <div class="pv-clip-note" hidden></div>
+    <div class="pv-cliptimes" hidden>
+      <label>Starts <input class="pv-ct-start" type="text" inputmode="numeric" aria-label="Clip starts at"></label>
+      <button type="button" data-ct="start" data-by="-1" title="One second earlier">−</button><button type="button" data-ct="start" data-by="1" title="One second later">+</button><button type="button" data-ct="start" data-now="1" title="Start where the clip is now">Use now</button>
+      <label>Ends <input class="pv-ct-end" type="text" inputmode="numeric" aria-label="Clip ends at"></label>
+      <button type="button" data-ct="end" data-by="-1" title="One second earlier">−</button><button type="button" data-ct="end" data-by="1" title="One second later">+</button><button type="button" data-ct="end" data-now="1" title="End where the clip is now">Use now</button>
+      <button type="button" class="pv-ct-reset" hidden>Reset</button>
+    </div>
     <div class="pv-box pv-cur"></div>
     <div class="pv-label"><span class="pv-nextlabel">Next</span></div>
     <div class="pv-box next pv-nextbox"><div class="sh-stage pv-nextstage"></div></div>
   </section>
   <section class="pv-right">
     <div class="pv-head"><div class="pv-where"><span class="n"></span><span class="t"></span></div>
-      <div class="pv-edit"><span class="note"></span><button type="button" class="undo" hidden>Undo edits</button><button type="button" class="copy" hidden>Copy edits</button><button type="button" class="edit">Edit</button></div></div>
+      <div class="pv-edit"><span class="note"></span><button type="button" class="undo" hidden title="Go back to the script in the file">Undo</button><button type="button" class="copy" hidden title="Copy every edit, to put back in your file">Copy edits</button><button type="button" class="edit">Edit</button></div></div>
     <div class="pv-notes"><div class="pv-say"></div><div class="pv-more done"><button type="button">More below ↓</button></div></div>
   </section>
   <footer class="pv-nav">
@@ -248,10 +256,63 @@ const CLIP_LEAD = deck.dataset.clipLead != null ? Number(deck.dataset.clipLead) 
 const clips = presenter
   ? null
   : Clips({
-      onState: c => ch && ch.postMessage({ type: 'clip', from: 'audience', i, ...c }),
+      onState: c => {
+        clipSurround(c.state);
+        if (ch) ch.postMessage({ type: 'clip', from: 'audience', i, ...c });
+      },
       lead: CLIP_LEAD,
     });
 const clipBox = el => el && el.querySelector('.sh-video');
+
+// Clip times changed in the presenter window are kept in this browser, per
+// slide, like script edits, and put on the clip in both windows.
+const clipKey = k => KEY + ':clip:' + k;
+const getClipEdit = k => {
+  try {
+    return JSON.parse(localStorage.getItem(clipKey(k)) || 'null');
+  } catch {
+    return null;
+  }
+};
+const setClipEdit = (k, v) => {
+  try {
+    v == null
+      ? localStorage.removeItem(clipKey(k))
+      : localStorage.setItem(clipKey(k), JSON.stringify(v));
+  } catch {}
+};
+function applyClipTimes(k, times) {
+  const box = clipBox(slides[k]);
+  if (!box) return;
+  if (box.dataset.origStart == null) {
+    box.dataset.origStart = box.dataset.start ?? '';
+    box.dataset.origEnd = box.dataset.end ?? '';
+  }
+  const start = times ? times.start : box.dataset.origStart;
+  const end = times ? times.end : box.dataset.origEnd;
+  start === '' || start == null ? delete box.dataset.start : (box.dataset.start = start);
+  end === '' || end == null ? delete box.dataset.end : (box.dataset.end = end);
+  // The card's line, like "2:24 to 6:35 · 4 min", follows the new times.
+  const meta = $('.video-meta', slides[k]);
+  const s0 = Number(box.dataset.start) || 0;
+  const e0 = box.dataset.end != null ? Number(box.dataset.end) : null;
+  if (meta && meta.lastChild && meta.lastChild.nodeType === 3) {
+    const len = e0 != null && e0 > s0 ? e0 - s0 : null;
+    meta.lastChild.textContent = `${clock(s0)} to ${e0 != null ? clock(e0) : 'the end'}${
+      len
+        ? ` · ${len < 90 ? Math.max(1, Math.round(len / 5) * 5) + ' sec' : Math.round(len / 60) + ' min'}`
+        : ''
+    }`;
+  }
+}
+slides.forEach((el, k) => {
+  const saved = getClipEdit(k);
+  if (saved && clipBox(el)) applyClipTimes(k, saved);
+});
+// While a clip plays or is paused, the space around the slide goes black, like
+// a video player, so a window that isn't 16 by 9 shows no bars in the theme's color.
+const clipSurround = state =>
+  viewport.classList.toggle('clip-on', state === 'playing' || state === 'paused');
 
 const pvCur = $('.pv-cur', panel),
   pvNextBox = $('.pv-nextbox', panel),
@@ -338,7 +399,10 @@ function render(arriving = true) {
       } else if (!v.paused) v.pause();
     }),
   );
-  if (clips && started) clips.show(titleOn ? null : el, step);
+  if (clips && started) {
+    clips.show(titleOn ? null : el, step);
+    clipSurround(clips.state);
+  }
   if (presenter) renderPresenter();
   send({ type: 'nav', i, step });
   if (started && !presenter)
@@ -557,6 +621,35 @@ function showClipControls(box) {
   $('.pv-clip-time', panel).textContent = end ? fmtClip(end - start) : '';
   $('progress', bar).value = 0;
   $('.pv-clip-play', panel).textContent = 'Play clip';
+  fillClipTimes();
+}
+// The start and end fields for the clip on this slide.
+function fillClipTimes() {
+  const box = clipBox(slides[i]);
+  const row = $('.pv-cliptimes', panel);
+  row.hidden = !box;
+  if (!box) return;
+  $('.pv-ct-start', row).value = clock(Number(box.dataset.start) || 0);
+  $('.pv-ct-end', row).value = box.dataset.end != null ? clock(Number(box.dataset.end)) : '';
+  $('.pv-ct-reset', row).hidden = !getClipEdit(i);
+}
+let lastClipT = null; // where the playing clip is, in seconds of the video
+function changeClipTimes(start, end) {
+  // A clip has to end after it starts. Anything else is put back as it was.
+  if (end != null && start != null && end <= start) {
+    fillClipTimes();
+    const row = $('.pv-cliptimes', panel);
+    row.classList.remove('nope');
+    void row.offsetWidth;
+    row.classList.add('nope');
+    return;
+  }
+  const times = { start: start == null ? '' : String(start), end: end == null ? '' : String(end) };
+  setClipEdit(i, times);
+  applyClipTimes(i, times);
+  send({ type: 'clipTimes', k: i, times });
+  fillClipTimes();
+  $('.copy', panel).hidden = false;
 }
 const fmtClip = t => {
   const s = Math.max(0, Math.round(t));
@@ -605,6 +698,7 @@ function clipReport(m) {
     over.classList.toggle('paused', m.state === 'paused');
     over.classList.toggle('ending', Boolean(len) && len - done <= 15);
   }
+  if (m.state === 'playing' || m.state === 'paused') lastClipT = m.t;
   $('.pv-clip-time', panel).hidden = !over.hidden;
   $('.pv-clip-bar', panel).hidden = !over.hidden;
   const note = $('.pv-clip-note', panel);
@@ -625,6 +719,48 @@ function clipCommand(act) {
   clips.command(act);
 }
 if (presenter) {
+  const row = $('.pv-cliptimes', panel);
+  const current = () => {
+    const box = clipBox(slides[i]);
+    return {
+      start: Number(box.dataset.start) || 0,
+      end: box.dataset.end != null ? Number(box.dataset.end) : null,
+    };
+  };
+  row.addEventListener('click', event => {
+    const b = event.target.closest('button');
+    if (!b) return;
+    b.blur();
+    if (b.classList.contains('pv-ct-reset')) {
+      setClipEdit(i, null);
+      applyClipTimes(i, null);
+      send({ type: 'clipTimes', k: i, times: null });
+      fillClipTimes();
+      return;
+    }
+    const { start, end } = current();
+    const which = b.dataset.ct;
+    let v = which === 'start' ? start : end;
+    if (b.dataset.now) {
+      if (lastClipT == null) return;
+      v = Math.round(lastClipT);
+    } else v = Math.max(0, (v ?? start) + Number(b.dataset.by));
+    if (which === 'start') changeClipTimes(v, end);
+    else changeClipTimes(start, v);
+  });
+  for (const cls of ['.pv-ct-start', '.pv-ct-end']) {
+    const input = $(cls, row);
+    input.addEventListener('change', () => {
+      const v = seconds(input.value);
+      const { start, end } = current();
+      if (input.value.trim() && v == null) return fillClipTimes();
+      if (cls === '.pv-ct-start') changeClipTimes(v ?? 0, end);
+      else changeClipTimes(start, v);
+    });
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') input.blur();
+    });
+  }
   onPress($('.pv-clip-play', panel), () => clipCommand('toggle'));
   onPress($('.pv-clip-restart', panel), () => clipCommand('restart'));
 }
@@ -635,8 +771,8 @@ function renderPresenter() {
   const own = getEdit(i),
     say = own != null ? own : script(notesOf(slides[i]));
   $('.undo', panel).hidden = own == null;
-  $('.copy', panel).hidden = !slides.some((x, k) => getEdit(k) != null);
-  $('.note', panel).textContent = own != null ? 'Your edited script' : '';
+  $('.copy', panel).hidden = !slides.some((x, k) => getEdit(k) != null || getClipEdit(k) != null);
+  $('.note', panel).textContent = own != null ? 'Edited' : '';
   if (editing) pvSay.textContent = say;
   else paint(say);
   if (lastPvI !== i) {
@@ -828,7 +964,7 @@ if (presenter) {
     if (!editing) return;
     const v = pvSay.innerText.replace(/\n{3,}/g, '\n\n');
     setEdit(i, v.trim() === script(notesOf(slides[i])).trim() ? null : v);
-    $('.note', panel).textContent = 'Saved in this browser';
+    $('.note', panel).textContent = 'Saved here';
   });
   onPress($('.undo', panel), () => {
     setEdit(i, null);
@@ -838,7 +974,20 @@ if (presenter) {
     const out = slides
       .map((x, k) => {
         const v = getEdit(k);
-        return v == null ? null : 'Slide ' + (k + 1) + ' (' + slideTitle(k) + ')\n' + v;
+        const parts = [];
+        if (v != null) parts.push(v);
+        // A clip with new times comes out as the line to put in the Markdown.
+        const box = getClipEdit(k) && clipBox(x);
+        if (box) {
+          let url = `https://www.youtube.com/watch?v=${box.dataset.youtube}`;
+          if (box.dataset.start) url += `&start=${clock(Number(box.dataset.start))}`;
+          if (box.dataset.end) url += `&end=${clock(Number(box.dataset.end))}`;
+          if (box.dataset.lead != null) url += `&lead=${box.dataset.lead}`;
+          parts.push(url);
+        }
+        return parts.length
+          ? 'Slide ' + (k + 1) + ' (' + slideTitle(k) + ')\n' + parts.join('\n')
+          : null;
       })
       .filter(Boolean)
       .join('\n\n---\n\n');
@@ -1148,6 +1297,9 @@ if (ch)
           break;
         case 'fsCmd':
           if (!presenter) fullScreen();
+          break;
+        case 'clipTimes':
+          applyClipTimes(m.k, m.times);
           break;
         case 'clipCmd':
           applying = false;

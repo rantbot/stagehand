@@ -162,6 +162,12 @@ sound, which can happen when nobody has clicked the presentation window in a
 while, your window says so, and one click on the presentation window turns the
 sound on.
 
+To fix where a clip starts or ends while you rehearse, use Starts and Ends
+under Now in your window. Type a time, nudge it a second with − and +, or press
+Use now while the clip plays. The change shows in both windows straight away
+and stays in that browser. Copy edits gives you the new YouTube line to paste
+into your file.
+
 Clips need an internet connection, and a few videos are not allowed to play
 outside YouTube. Your window tells you when that happens. Try each clip once
 before the talk.
