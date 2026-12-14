@@ -140,7 +140,11 @@ repository and is not part of this experiment.
   took a second or two to appear, so the next slide's clip loads ahead
   (`show(slide, step, nextSlide)`): only the clip showing and the next one
   keep a player. Ran checked that the paused frame shows clean, with no
-  YouTube buttons, in the presentation window. The presenter
+  YouTube buttons, in the presentation window. The still is taken where playback will
+  start, lead-in included, and Next unpauses it without seeking, since a seek
+  makes YouTube buffer and flash its still (Ran saw still, frame, still, clip;
+  tested in Chrome, unpausing reached playing in about 20ms, a seek buffered
+  for over two seconds). The presenter
   window and the start page have no player, so they still show the poster.
 - **Black around a playing clip, December 2026.** A window that isn't 16 by 9
   showed bars in the theme's color around a clip, light on Paper. The

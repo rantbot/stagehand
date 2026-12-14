@@ -173,8 +173,9 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
   }
 
   // Every clip of one video shares YouTube's one still, so instead the player
-  // plays silently for a moment, pauses, and goes back to the clip's first
-  // frame, which then shows behind the card in place of the still.
+  // plays silently for a moment from where the clip will start, lead-in
+  // included, and pauses there. That frame shows behind the card, and Next
+  // just unpauses it. Seeking would make YouTube buffer and flash its still.
   function showStill(entry) {
     if (!entry || !entry.ready) return;
     entry.priming = true;
@@ -187,7 +188,6 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
     if (code !== 1) return;
     entry.priming = false;
     entry.player.pauseVideo();
-    entry.player.seekTo(Number(entry.el.dataset.start) || startOf(entry.el), true);
     entry.el.classList.add('has-still');
   }
 
@@ -229,7 +229,12 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
     const entry = players.get(box);
     if (entry) entry.priming = false;
     const { start } = clip();
-    if (fromStart) player.seekTo(start, true);
+    // Already paused at the start, from showStill, so play on without seeking.
+    let at = start;
+    try {
+      at = player.getCurrentTime();
+    } catch {}
+    if (fromStart && Math.abs(at - start) > 0.6) player.seekTo(start, true);
     player.unMute();
     player.setVolume(100);
     // Chrome sometimes refuses sound in a window nobody has clicked lately.
@@ -272,7 +277,7 @@ export function Clips({ onState = () => {}, lead = DEFAULT_LEAD_S } = {}) {
     setTimeout(() => {
       try {
         if (state === 'ended' && player) {
-          player.seekTo(Number(box.dataset.start) || clip().start, true);
+          player.seekTo(clip().start, true);
           player.pauseVideo();
           player.setVolume(100);
         }
