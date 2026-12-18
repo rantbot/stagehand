@@ -173,3 +173,19 @@ repository and is not part of this experiment.
 `experiments-web.js` with slug `stagehand`, reporting to the experiments
 catalog's Supabase project. Copies of the folder keep
 reporting to the same slug, which counts the tool's use rather than one deck.
+- **A deck's accent reaches Signal's loud slides, December 2026.** Signal
+  floods section and question slides with its own orange, which no front
+  matter could change, so a thoughtbot red deck still had orange slides.
+  `accent` now also sets `--sh-flood`, and Signal's loud slides use it, with
+  the orange as the fallback. Decks without an accent look the same.
+- **End ends the talk, December 2026.** On the last slide the presenter's
+  button said End and did nothing, since Next only moved on when there was
+  another slide. End now fades the shared window to a blank screen in the
+  deck's background (`.sh-end`), stops the presenter's clock, and says the
+  talk has ended. Back, a dot, or Start over leaves it. The two windows keep
+  it in step with an `end` message, like the title card.
+- **A logo on the title card, December 2026.** Ran wanted the thoughtbot
+  Meetings lockup on his Ralphapalooza deck instead of the title in type.
+  `logo` in the front matter (a path, an https address, or a data URI) shows
+  that picture in place of the title's words, with the title as its alt
+  text, in both windows (`logoOf` in markdown.js, `h1.logo`).

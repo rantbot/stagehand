@@ -47,7 +47,8 @@ it.
 [format.md](format.md) is the whole format, from the settings at the top to
 how each slide picks its layout. It is the one copy kept current, and the
 Claude skill reads it too. Your own colors and fonts go in the front matter with
-`accent`, `background`, `text`, `font` and `body-font`, on top of any theme.
+`accent`, `background`, `text`, `font` and `body-font`, on top of any theme, and
+`logo` puts your logo on the title card in place of the title's words.
 
 The start page checks the deck as you type, with each problem pointing to its
 slide and line. Click one to jump to it. Save as PDF opens every slide on its
@@ -215,6 +216,9 @@ In your window, the dots along the bottom jump to any slide, Start over goes
 back to the title and resets the timer, and Edit lets you rewrite the script
 for a slide. Edits stay in that browser. Copy edits puts them all on the
 clipboard, ready to paste back into the deck, or to Claude.
+
+On the last slide, the button says End. It fades the shared window to a blank
+screen and stops your timer. Back returns to the last slide.
 
 Refreshing the deck by accident brings it back to the same slide.
 

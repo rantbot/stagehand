@@ -40,6 +40,7 @@ Optional, between two `---` lines at the very top of the file.
 | Setting | What it does |
 | --- | --- |
 | `title`, `subtitle`, `author`, `event` | Fill in the title card. `event` is the small line above the title. |
+| `logo` | A picture for the title card, shown in place of the title's words, like `logo.png` next to the deck or an `https` address. The title becomes its description for screen readers. |
 | `theme` | `classic` (dark and warm), `paper` (light and editorial) or `signal` (bold and bright). Classic if you leave it out. |
 | `length` | The talk's length in minutes, for the timer in your window. |
 | `accent` | Your accent color, like `#FF5A36`. |

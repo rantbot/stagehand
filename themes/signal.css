@@ -28,9 +28,10 @@
   --sh-lede-style: normal;
 }
 
-/* A section slide in the loud color. Put class="loud" on any section. Markdown section slides get it too. */
+/* A section slide in the loud color. Put class="loud" on any section. Markdown section slides get it too.
+   A deck's own accent sets --sh-flood, so these follow its brand. */
 .deck > section.loud, .deck > section.divider {
-  --sh-bg: #FF5A36; --sh-text: #111116; --sh-soft: #2B0D06; --sh-muted: #5C1D0F;
+  --sh-bg: var(--sh-flood, #FF5A36); --sh-text: #111116; --sh-soft: #2B0D06; --sh-muted: #5C1D0F;
   --sh-accent: #111116; --sh-accent-strong: #111116; --sh-line: rgba(17, 17, 22, 0.25);
 }
 .deck h1 { font-size: 180px; line-height: 0.95; letter-spacing: -0.04em; }

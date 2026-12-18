@@ -91,6 +91,9 @@ const cardHTML = titleCard
   : `<h1>${DECK_TITLE}</h1>`;
 const gate = make('div', 'sh-gate', `<div class="sh-card">${cardHTML}</div>`);
 document.body.appendChild(gate);
+// After the last slide, End fades the shared window to a blank screen in the deck's background.
+const endScreen = make('div', 'sh-end', '');
+document.body.appendChild(endScreen);
 const titlePreview = make('div', 'pv-titleprev', cardHTML);
 stage.appendChild(titlePreview);
 
@@ -222,6 +225,8 @@ let i = 0; // the current slide, counted from 0, not counting the title card
 let step = 0; // how many of the current slide's .reveal items are showing
 let titleOn = true; // the title card is up, covering slide 0
 let titleVoiced = false; // the title card's narration has been started
+let ended = false; // End was pressed after the last slide: the shared window shows a blank screen
+let endedAt = null; // when the talk ended, so the presenter's clock stops there
 let started = false; // the shared window has had its first click (always true for the presenter)
 
 // Bookkeeping.
@@ -767,6 +772,7 @@ if (presenter) {
 
 function renderPresenter() {
   if (titleOn) return presenterTitle();
+  if (ended) return presenterEnded();
   document.body.classList.remove('on-title');
   const own = getEdit(i),
     say = own != null ? own : script(notesOf(slides[i]));
@@ -810,6 +816,17 @@ function renderPresenter() {
   $('.pv-where .t', panel).textContent = slideTitle(i);
   markDots();
   if (t0 === null) t0 = Date.now();
+  tick();
+}
+function presenterEnded() {
+  if (editing) toggleEdit(false);
+  pvSay.innerHTML = '';
+  pvSay.textContent = 'The talk has ended, and the shared window is blank. Press Back to return to the last slide, or Start over to begin again.';
+  preview(-1);
+  $('.pv-nextlabel', panel).textContent = 'Ended';
+  setGo('Ended');
+  $('.pv-where .t', panel).textContent = 'The end';
+  markDots();
   tick();
 }
 function presenterTitle() {
@@ -865,7 +882,7 @@ function tick() {
     paceI = i;
     slideT0 = Date.now();
   }
-  const secs = t0 === null ? 0 : Math.floor((Date.now() - t0) / 1000);
+  const secs = t0 === null ? 0 : Math.floor(((endedAt ?? Date.now()) - t0) / 1000);
   // Past an hour the clock reads 1:05:00, not 65:00.
   const fmt = s =>
     s >= 3600
@@ -1003,6 +1020,15 @@ if (presenter) {
 
 /* ---------- moving through the deck ---------- */
 
+function showEnd(on) {
+  if (ended === on) return;
+  ended = on;
+  endedAt = on ? Date.now() : null;
+  if (!presenter) endScreen.classList.toggle('on', on);
+  send({ type: 'end', on });
+  if (presenter) renderPresenter();
+  if (on) track('ended-the-talk');
+}
 function showTitle(on) {
   titleOn = on;
   if (!presenter) {
@@ -1048,10 +1074,14 @@ function next() {
     i++;
     step = 0;
     render();
-  }
+  } else showEnd(true);
 }
 function prev() {
   if (titleOn) return;
+  if (ended) {
+    showEnd(false);
+    return;
+  }
   if (i === 0 && step === 0) {
     showTitle(true);
     return;
@@ -1068,6 +1098,7 @@ function prev() {
   }
 }
 function restart() {
+  showEnd(false);
   Sound.stopVoice(0.6);
   titleVoiced = false;
   voicePlayed.clear();
@@ -1343,6 +1374,7 @@ if (ch)
             break;
           }
           applying = false;
+          showEnd(false);
           if (m.n < 0) {
             if (!titleOn) showTitle(true);
             break;
@@ -1351,6 +1383,9 @@ if (ch)
           step = 0;
           if (titleOn) showTitle(false);
           else render();
+          break;
+        case 'end':
+          if (m.on !== ended) showEnd(m.on);
           break;
         case 'title':
           if (typeof m.voiced === 'boolean') titleVoiced = m.voiced;

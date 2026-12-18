@@ -258,11 +258,16 @@ body { background: var(--sh-ink); color: var(--sh-text); font-family: var(--sh-u
 /* 5. Title card ----------------------------------------------------------- */
 .sh-gate { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background: var(--sh-gate); transition: opacity 1.8s ease; cursor: pointer; }
 .sh-gate.gone { opacity: 0; pointer-events: none; }
+.sh-end { position: fixed; inset: 0; z-index: 9; background: var(--sh-gate); opacity: 0; pointer-events: none; transition: opacity 1.2s ease; }
+.sh-end.on { opacity: 1; }
+body.presenter .sh-end { display: none; }
 .sh-gate::before { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse 55% 38% at 50% 50%, var(--sh-glow), transparent 70%), radial-gradient(ellipse at 50% 50%, transparent 40%, color-mix(in srgb, var(--sh-gate) 75%, transparent) 100%); }
 .sh-card { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; width: min(1200px, 100%); }
 .sh-card .eyebrow { font-size: clamp(10px, 1vw, 13px) !important; letter-spacing: 0.5em; color: var(--sh-muted) !important; margin: 0 0 clamp(22px, 3.5vh, 40px); animation: sh-in 2.4s ease 0.5s both; }
 .sh-card h1 { margin: 0; font-family: var(--sh-display); font-weight: var(--sh-title-weight); text-transform: var(--sh-head-case); line-height: 1.02; font-size: clamp(30px, 8vw, 128px); letter-spacing: calc(var(--sh-head-track) * 1.75); padding-left: calc(var(--sh-head-track) * 1.75); text-wrap: balance; animation: sh-title 7s cubic-bezier(.16,.7,.2,1) 1.2s both; }
+.sh-card h1.logo { padding-left: 0; letter-spacing: 0; line-height: 0; }
+.sh-card h1.logo img { display: block; width: auto; height: auto; max-width: min(900px, 80vw); max-height: min(220px, 22vh); }
 .sh-card .rule { width: 160px; margin: clamp(26px, 4vh, 44px) 0 clamp(18px, 2.6vh, 28px); animation: sh-rule 2.2s cubic-bezier(.2,.7,.2,1) 3.6s both; }
 .sh-card .sub { margin: 0; font-family: var(--sh-display); font-style: var(--sh-lede-style); font-size: clamp(18px, 2.3vw, 34px); color: var(--sh-soft); animation: sh-in 2.6s ease 4.2s both; }
 .sh-card .credit { margin: clamp(30px, 6vh, 64px) 0 0; font-size: clamp(10px, 0.95vw, 12px); letter-spacing: 0.42em; text-transform: uppercase; color: var(--sh-muted); animation: sh-in 2.4s ease 5.4s both; }
@@ -390,6 +395,8 @@ body.on-title .pv-edit { visibility: hidden; }
 /* The title card as the presenter's preview shows it. */
 .pv-titleprev { position: absolute; inset: 0; z-index: 5; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: radial-gradient(ellipse 55% 38% at 50% 50%, var(--sh-glow), transparent 70%), var(--sh-gate); color: var(--sh-text); font-family: var(--sh-display); }
 body.on-title .pv-titleprev { display: flex; }
+.pv-titleprev h1.logo { line-height: 0; }
+.pv-titleprev h1.logo img { display: block; max-width: 900px; max-height: 220px; margin: 0 auto; }
 .pv-titleprev .eyebrow { font-size: 20px !important; letter-spacing: 0.5em; color: var(--sh-muted) !important; margin-bottom: 40px; }
 .pv-titleprev h1 { font-size: 128px; font-weight: var(--sh-title-weight); letter-spacing: calc(var(--sh-head-track) * 1.75); line-height: 1.02; text-transform: var(--sh-head-case); margin: 0; }
 .pv-titleprev .rule { width: 160px; margin: 44px 0 28px; }

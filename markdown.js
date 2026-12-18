@@ -549,6 +549,14 @@ function slideHTML(src, notes, index, time = null) {
   return `<section${cls}${attrs.length ? ' ' + attrs.join(' ') : ''}>\n  ${body}${aside}\n</section>`;
 }
 
+// A logo picture for the title card, shown in place of the title's text (which
+// becomes its description). A path next to the deck, an https address, or an
+// image written into the file itself.
+function logoOf(meta) {
+  const v = (meta.logo || '').trim();
+  return /^(https:\/\/|data:image\/(png|jpeg|gif|webp|svg\+xml);base64,|[\w./-]+\.(png|jpe?g|gif|webp|svg)$)/i.test(v) ? v : '';
+}
+
 function titleCard(src, notes, meta) {
   const blockList = blocks(src);
   const h1 = blockList.find(b => b.type === 'h' && b.level === 1);
@@ -567,7 +575,7 @@ function titleCard(src, notes, meta) {
   const credit = meta.author || meta.credit || (paras[1] && paras[1].text) || '';
   return `<header class="title-card"${meta.voice ? ` data-voice="${escapeHtml(meta.voice)}"` : ''}>
   ${eyebrow ? `<p class="eyebrow">${inline(eyebrow)}</p>` : ''}
-  <h1>${inline(title)}</h1>
+  ${logoOf(meta) ? `<h1 class="logo"><img src="${escapeHtml(logoOf(meta))}" alt="${escapeHtml(plainText(title))}"></h1>` : `<h1>${inline(title)}</h1>`}
   <hr class="rule">
   ${subtitle ? `<p class="sub">${inline(subtitle)}</p>` : ''}
   ${credit ? `<p class="credit">${inline(credit)}</p>` : ''}${notes ? `\n  <aside>${escapeHtml(notes)}</aside>` : ''}
@@ -619,6 +627,7 @@ export function brandStyle(meta) {
     Object.assign(v, {
       '--sh-accent': c('accent'),
       '--sh-accent-strong': c('accent'),
+      '--sh-flood': c('accent'),
       '--sh-glow': `color-mix(in srgb, ${c('accent')} 16%, transparent)`,
     });
   for (const [key, prop, fallback] of [
