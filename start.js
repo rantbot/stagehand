@@ -22,7 +22,7 @@
  *   copy buttons and start
  */
 
-import { markdownToDeck, checkMarkdown, withFrontMatter, THEMES } from './markdown.js';
+import { markdownToDeck, checkMarkdown, withFrontMatter, withScript, THEMES } from './markdown.js';
 import { track } from './experiments-web.js';
 
 /* ---------- state and helpers ---------- */
@@ -59,9 +59,11 @@ function chosenTheme() {
 
 // Puts the deck where md.html can read it and returns its id. The id is a hash
 // of the Markdown, so the same deck always gets the same id.
+const ourDecks = new Set(); // the decks this page opened, whose script edits it saves
 function storeDeck() {
   const text = deckMarkdown();
   const id = hash(text);
+  ourDecks.add(id);
   try {
     localStorage.setItem(`stagehand:md:${id}`, text);
     localStorage.setItem(LAST_DECK_KEY, JSON.stringify({ md: markdown, name: fileName }));
@@ -423,6 +425,21 @@ textArea.addEventListener('input', () => {
     track('pasted-markdown');
   }
 });
+
+// Script edits from the presenter's window of a deck opened here. They go into the
+// Markdown, the editor and the preview, and to the file when one is connected.
+if ('BroadcastChannel' in window) {
+  new BroadcastChannel('stagehand:script').addEventListener('message', ({ data }) => {
+    if (!data || !ourDecks.has(data.id)) return;
+    const next = withScript(markdown, data.slide, data.script);
+    if (next === markdown) return;
+    useMarkdown(next, fileName !== 'deck' ? `${fileName}.md` : undefined);
+    if (fileHandle) {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveToFile, SAVE_DELAY_MS);
+    }
+  });
+}
 
 $('example').addEventListener('click', async () => {
   const response = await fetch('example.md');
@@ -814,6 +831,9 @@ document
 /* ---------- present and save ---------- */
 
 $('present').addEventListener('click', () => {
+  // Script edits made while presenting are saved to the file, which needs the
+  // browser's OK, and this click is the moment it can be asked for.
+  if (fileHandle && !canWrite) askToWrite();
   window.open(deckUrl(), '_blank');
   $('status').textContent =
     'Opened in a new tab. Click the slides once to start, and your notes window opens.';

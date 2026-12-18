@@ -214,8 +214,11 @@ lets one click on the deck turn the sound on and go full screen together.
 
 In your window, the dots along the bottom jump to any slide, Start over goes
 back to the title and resets the timer, and Edit lets you rewrite the script
-for a slide. Edits stay in that browser. Copy edits puts them all on the
-clipboard, ready to paste back into the deck, or to Claude.
+for a slide. In a deck you opened from the start page, edits go straight into
+your Markdown as you type, and into the file if it's connected (the browser asks
+once, when you press Present). In an HTML deck, edits stay in that browser, and
+Copy edits puts them all on the clipboard, ready to paste back into the deck, or
+to Claude.
 
 On the last slide, the button says End. It fades the shared window to a blank
 screen and stops your timer. Back returns to the last slide.

@@ -16,7 +16,7 @@
  * With no view it presents the deck, by loading stagehand.js.
  */
 
-import { markdownToDeck, fitSlides, THEMES } from './markdown.js';
+import { markdownToDeck, fitSlides, THEMES, withScript } from './markdown.js';
 
 const SLIDE_WIDTH = 1920;
 const SLIDE_HEIGHT = 1080;
@@ -44,6 +44,12 @@ if (source.text == null) {
   const fit = shrinkCrowdedSlides(deck);
 
   if (view === 'present') {
+    // A deck from the start page saves script edits made in the presenter's window
+    // back into its Markdown, and the start page saves them to the file.
+    if (params.get('id')) {
+      deck.dataset.savesScript = 'markdown';
+      saveScriptEdits(params.get('id'));
+    }
     await import('./stagehand.js');
   } else {
     const wrap = layOutThumbnails(deck, view, meta);
@@ -54,6 +60,40 @@ if (source.text == null) {
       if (view === 'grid') letStartPagePickSlides(wrap);
     }
   }
+}
+
+/* ---------- saving script edits ---------- */
+
+// stagehand.js sends stagehand:script while the presenter types. A moment after
+// they stop, the slide's new script goes into this deck's Markdown in this
+// browser, and out to the start page, which saves it to the file if one is connected.
+function saveScriptEdits(id) {
+  const key = `stagehand:md:${id}`;
+  const LAST_DECK_KEY = 'stagehand:make:last';
+  const channel = 'BroadcastChannel' in window ? new BroadcastChannel('stagehand:script') : null;
+  const waiting = new Map();
+  addEventListener('stagehand:script', event => {
+    const { slide, script } = event.detail;
+    clearTimeout(waiting.get(slide));
+    waiting.set(
+      slide,
+      setTimeout(() => {
+        waiting.delete(slide);
+        try {
+          const text = localStorage.getItem(key);
+          if (text != null) localStorage.setItem(key, withScript(text, slide, script));
+          const last = JSON.parse(localStorage.getItem(LAST_DECK_KEY) || 'null');
+          if (last && last.md) {
+            last.md = withScript(last.md, slide, script);
+            localStorage.setItem(LAST_DECK_KEY, JSON.stringify(last));
+          }
+        } catch {
+          // Storage can be full or refused. The start page still hears about it below.
+        }
+        channel?.postMessage({ id, slide, script });
+      }, 400),
+    );
+  });
 }
 
 /* ---------- reading the file ---------- */

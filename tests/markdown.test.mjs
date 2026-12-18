@@ -9,6 +9,7 @@ import {
   checkMarkdown,
   brandStyle,
   withFrontMatter,
+  withScript,
   inline,
   youtube,
   seconds,
@@ -243,4 +244,28 @@ test('a question on its own is sized to its length', () => {
     /ask long/,
   );
   assert.doesNotMatch(ask('A heading'), /ask/);
+});
+
+test('a script edited in the presenter window goes back into the right slide', () => {
+  const deck = [
+    '---', 'title: T', '---', '', '# T', '', 'Notes: Hello.', '', '---', '',
+    '## One', '', '- a', '- b', '', 'Notes: Old. (click) a (click) b', 'Time: 2', 'SOURCES: a book',
+    '', '---', '', '## Two', '', 'Words here.', '', '---', '', '## Three', '<!-- In a comment -->', '',
+  ].join('\n');
+  const one = withScript(deck, 0, 'New. (click) a (click) b');
+  assert.match(one, /## One\n\n- a\n- b\n\nNotes: New\. \(click\) a \(click\) b\nTime: 2\nSOURCES: a book\n/);
+  assert.match(one, /Notes: Hello\./);
+  assert.equal(one.replace('New.', 'Old.'), deck);
+  assert.match(withScript(deck, 1, 'Fresh.'), /Words here\.\n\nNotes: Fresh\.\n\n---/);
+  const three = withScript(deck, 2, 'Now in notes.');
+  assert.doesNotMatch(three, /In a comment/);
+  assert.match(three, /## Three\n\nNotes: Now in notes\./);
+  assert.equal(withScript(deck, 9, 'Nothing'), deck);
+  assert.deepEqual(checkMarkdown(one).issues, []);
+});
+
+test('a logo takes the place of the title on the title card', () => {
+  const { html } = markdownToDeck('---\ntitle: Our talk\nlogo: logo.png\n---\n\n# Our talk');
+  assert.match(html, /<h1 class="logo"><img src="logo\.png" alt="Our talk"><\/h1>/);
+  assert.doesNotMatch(markdownToDeck('---\nlogo: javascript:alert(1)\n---\n\n# T').html, /class="logo"/);
 });

@@ -115,6 +115,9 @@ is off for anyone whose computer asks for reduced motion.
 Everything after a `Notes:` line on a slide is your script, shown only in your
 window. So is anything in an HTML comment, `<!-- like this -->`.
 
+Press Edit in your window to rewrite a slide's script while you present. In a
+deck from the start page, the change is saved into this file as you type.
+
 ## Pacing
 
 Add a line like `Time: 5` to a slide for how many minutes you plan to spend

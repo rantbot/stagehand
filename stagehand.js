@@ -192,6 +192,19 @@ fitWords();
 document.fonts?.ready.then(fitWords);
 
 const reveals = el => [...el.querySelectorAll('.reveal')];
+// Set by md.js when the deck came from the start page, which saves script edits to its file.
+const SAVES_SCRIPT = deck.dataset.savesScript === 'markdown';
+// Replaces a slide's script, keeping labeled lines like SOURCES: that follow it.
+function setScript(k, words) {
+  const el = slides[k];
+  if (!el) return;
+  let a = el.querySelector(':scope > aside');
+  if (!a) a = el.appendChild(document.createElement('aside'));
+  const lines = a.textContent.trim().split('\n');
+  const cut = lines.findIndex(l => /^[A-Z][A-Z ']{2,}[A-Z]:/.test(l.trim()));
+  const tail = cut < 0 ? '' : lines.slice(cut).join('\n');
+  a.textContent = [words, tail].filter(Boolean).join('\n\n');
+}
 const notesOf = el => {
   const a = el && el.querySelector(':scope > aside');
   return a ? a.textContent.trim() : '';
@@ -980,6 +993,16 @@ if (presenter) {
   pvSay.addEventListener('input', () => {
     if (!editing) return;
     const v = pvSay.innerText.replace(/\n{3,}/g, '\n\n');
+    if (SAVES_SCRIPT) {
+      // A deck from the start page: the edit becomes the slide's script, in both
+      // windows and in the Markdown, instead of a separate edit to copy out.
+      setEdit(i, null);
+      setScript(i, v.trim());
+      send({ type: 'script', k: i, text: notesOf(slides[i]) });
+      dispatchEvent(new CustomEvent('stagehand:script', { detail: { slide: i, script: v.trim() } }));
+      $('.note', panel).textContent = 'Saved to your deck';
+      return;
+    }
     setEdit(i, v.trim() === script(notesOf(slides[i])).trim() ? null : v);
     $('.note', panel).textContent = 'Saved here';
   });
@@ -1383,6 +1406,13 @@ if (ch)
           step = 0;
           if (titleOn) showTitle(false);
           else render();
+          break;
+        case 'script':
+          if (slides[m.k]) {
+            let a = slides[m.k].querySelector(':scope > aside');
+            if (!a) a = slides[m.k].appendChild(document.createElement('aside'));
+            a.textContent = m.text;
+          }
           break;
         case 'end':
           if (m.on !== ended) showEnd(m.on);

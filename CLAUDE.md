@@ -189,3 +189,15 @@ reporting to the same slug, which counts the tool's use rather than one deck.
   `logo` in the front matter (a path, an https address, or a data URI) shows
   that picture in place of the title's words, with the title as its alt
   text, in both windows (`logoOf` in markdown.js, `h1.logo`).
+- **Script edits save to the deck, December 2026.** Ran wanted edits made in
+  the presenter's window to show up everywhere right away, not wait for Copy
+  edits. For a deck opened from the start page (`md.html?id=`), md.js sets
+  `data-saves-script`, and stagehand.js then rewrites the slide's `aside` in
+  both windows (a `script` message) instead of keeping a separate edit. md.js
+  writes the change into the stored Markdown with `withScript` in
+  markdown.js, which replaces only that slide's Notes and keeps its Time and
+  labeled lines, and posts it on the `stagehand:script` BroadcastChannel. The
+  start page takes it for decks it opened, updates the editor and preview, and
+  saves to the connected file. Write permission is asked when Present is
+  pressed, since a save from another tab has no click to ask with. HTML decks
+  keep the old edits and Copy edits.

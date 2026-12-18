@@ -197,6 +197,55 @@ function splitWithLines(body) {
     .filter(p => p.text.replace(/<!--[\s\S]*?-->/g, '').trim() || /<!--/.test(p.text));
 }
 
+// The script on deck slide k (counted like the presenter counts, after the title card)
+// replaced with new words, everything else in the file left as it was. A slide's
+// Time: line and labeled lines like SOURCES: stay. Used to save script edits made
+// in the presenter's window back into the Markdown.
+export function withScript(text, k, words) {
+  text = String(text || '');
+  const { body } = frontMatter(text);
+  const head = text.slice(0, text.length - body.length);
+  const lines = body.split('\n');
+  const parts = splitWithLines(body);
+  const firstIsCard = parts.length > 0 && isTitleCard(blocks(takeNotes(parts[0].text).src));
+  const part = parts[k + (firstIsCard ? 1 : 0)];
+  if (!part) return text;
+  const count = part.text.split('\n').length;
+  // Where the slide's lines start in the body: part.line is its first line with words.
+  let from = part.line - part.text.split('\n').findIndex(x => x.trim());
+  if (from < 0) from = 0;
+  const to = from + count;
+  const own = lines.slice(from, to);
+  const isNotes = l => /^\s*(\?\?\?|(speaker\s+)?notes?\s*:)/i.test(l);
+  const isLabel = l => /^[A-Z][A-Z ']{2,}[A-Z]:/.test(l.trim());
+  const at = own.findIndex(isNotes);
+  // Keep trailing blank lines, Time: lines and labeled lines out of the replaced script.
+  let end = own.length;
+  while (end > 0 && own[end - 1].trim() === '') end--;
+  const tail = own.slice(end);
+  let kept = [];
+  let scriptLines = at >= 0 ? own.slice(at, end) : [];
+  const labelAt = scriptLines.findIndex((l, n) => n > 0 && isLabel(l));
+  if (labelAt > 0) {
+    kept = scriptLines.slice(labelAt);
+    scriptLines = scriptLines.slice(0, labelAt);
+  }
+  const timeLines = scriptLines.filter(l => TIME_LINE.test(l));
+  let before = at >= 0 ? own.slice(0, at) : own.slice(0, end);
+  // A script kept in HTML comments is replaced too, so it isn't there twice.
+  before = before.join('\n').replace(/[ \t]*<!--[\s\S]*?-->[ \t]*\n?/g, '').split('\n');
+  while (before.length && before[before.length - 1].trim() === '') before.pop();
+  const clean = String(words || '').replace(/\r/g, '').trim();
+  const next = [
+    ...before,
+    ...(clean ? ['', 'Notes: ' + clean] : timeLines.length ? [''] : []),
+    ...timeLines,
+    ...(kept.length ? (clean ? kept : ['', ...kept]) : []),
+    ...tail,
+  ];
+  return head + [...lines.slice(0, from), ...next, ...lines.slice(to)].join('\n');
+}
+
 // A slide's planned time, from a line like `Time: 13 min`, `Time: 90s` or
 // `Time: 1:30`. A bare number is minutes. Returns seconds, or null.
 const TIME_LINE = /^[ \t]*time[ \t]*:[ \t]*([^\n]*?)[ \t]*$/im;
